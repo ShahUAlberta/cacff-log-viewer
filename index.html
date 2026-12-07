@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en-CA" data-theme="light" data-size="normal">
+  <head>
+    <meta charset="utf-8" />
+    <!--CSP-->
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Read your Claude conversation logs privately. Your file never leaves your device." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%230b4f9c'/%3E%3Cpath d='m10 16 4 4 8-8' stroke='%23fff' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
+    <title>CACFF Claude Log Viewer</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" class="logo-shield" />
+          <path d="m10 16 4 4 8-8" class="logo-check" />
+        </svg>
+        <div>
+          <p class="brand-name">CACFF Claude Log Viewer</p>
+          <p class="brand-sub">From Canadians Against Cyber Fraud Foundation</p>
+        </div>
+      </div>
+
+      <nav aria-label="Main">
+        <ul class="nav-list">
+          <li><button type="button" class="nav-btn" data-view="open" aria-current="page">Open a file</button></li>
+          <li><button type="button" class="nav-btn" data-view="conversations">Conversations</button></li>
+          <li><button type="button" class="nav-btn" data-view="summary">Summary</button></li>
+          <li><button type="button" class="nav-btn" data-view="help">Help</button></li>
+        </ul>
+      </nav>
+
+      <div class="display-settings" role="group" aria-label="Display settings">
+        <div class="setting">
+          <span class="setting-label" id="size-label">Text size</span>
+          <div class="segmented" role="group" aria-labelledby="size-label">
+            <button type="button" data-size="normal" aria-pressed="true">Normal</button>
+            <button type="button" data-size="large" aria-pressed="false">Large</button>
+            <button type="button" data-size="xlarge" aria-pressed="false">Largest</button>
+          </div>
+        </div>
+        <div class="setting">
+          <span class="setting-label" id="theme-label">Colours</span>
+          <div class="segmented" role="group" aria-labelledby="theme-label">
+            <button type="button" data-theme="light" aria-pressed="true">Light</button>
+            <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="privacy-bar" role="note">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></svg>
+      <p><strong>Your file stays on your device.</strong> Nothing is uploaded. This page is blocked from connecting to the internet.</p>
+    </div>
+
+    <div id="status" class="visually-hidden" role="status" aria-live="polite"></div>
+
+    <main id="main" tabindex="-1">
+      <!-- OPEN -->
+      <section id="view-open" class="view" aria-labelledby="open-title">
+        <h1 id="open-title" tabindex="-1">Open your Claude conversations</h1>
+        <p class="lead">Choose a file from your computer. You can open Claude Code log files (they end in <code>.jsonl</code>) or the export file from the Claude website (a <code>.zip</code> file, or the <code>conversations.json</code> file inside it).</p>
+
+        <div id="drop-zone" class="drop-zone">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="drop-icon"><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5zM12 11l-4 4h3v4h2v-4h3z"/></svg>
+          <p class="drop-text">Drag your file here</p>
+          <p class="drop-or">or</p>
+          <button type="button" id="choose-btn" class="btn btn-primary btn-big">Choose a file</button>
+          <input id="file-input" type="file" multiple accept=".jsonl,.json,.zip,application/json,application/zip" class="visually-hidden" tabindex="-1" aria-hidden="true" />
+          <p class="drop-hint">You can choose more than one file at a time.</p>
+          <p class="drop-safe"><strong>Your file stays on your device.</strong> It is read only by this page, inside your own web browser.</p>
+        </div>
+
+        <div id="progress-box" class="progress-box" hidden>
+          <label for="progress" id="progress-label">Reading your file...</label>
+          <progress id="progress" max="100" value="0"></progress>
+        </div>
+
+        <div id="load-result" class="notice" hidden tabindex="-1"></div>
+
+        <div class="sample-box">
+          <h2>Just want to look around?</h2>
+          <p>Try the viewer with made-up sample conversations. They contain no real person's information.</p>
+          <div class="btn-row">
+            <button type="button" class="btn" id="sample-code-btn">Try a sample Claude Code log</button>
+            <button type="button" class="btn" id="sample-ai-btn">Try a sample Claude website export</button>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-danger" id="clear-btn" hidden>Close all files</button>
+          <button type="button" class="btn btn-link" data-goto="help">Where do I find my files?</button>
+        </div>
+      </section>
+
+      <!-- CONVERSATIONS -->
+      <section id="view-conversations" class="view" aria-labelledby="conv-title" hidden>
+        <h1 id="conv-title" tabindex="-1">Conversations</h1>
+        <p id="no-data-conv" class="empty">No file is open yet. <button type="button" class="btn-link inline" data-goto="open">Open a file</button> to see your conversations here.</p>
+
+        <div id="conv-layout" class="conv-layout" hidden>
+          <div class="conv-sidebar">
+            <form id="filter-form" class="filters" role="search" aria-label="Search and filter">
+              <div class="field">
+                <label for="search">Search for words</label>
+                <input id="search" type="search" autocomplete="off" spellcheck="false" />
+              </div>
+              <details class="more-filters" id="more-filters">
+                <summary>More filters</summary>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="date-from">From date</label>
+                    <input id="date-from" type="date" />
+                  </div>
+                  <div class="field">
+                    <label for="date-to">To date</label>
+                    <input id="date-to" type="date" />
+                  </div>
+                </div>
+                <fieldset class="types">
+                  <legend>Show these parts</legend>
+                  <label class="check"><input type="checkbox" name="type" value="user" checked /> Your messages</label>
+                  <label class="check"><input type="checkbox" name="type" value="assistant" checked /> Claude's replies</label>
+                  <label class="check"><input type="checkbox" name="type" value="thinking" checked /> Claude's thinking</label>
+                  <label class="check"><input type="checkbox" name="type" value="tools" checked /> Tools Claude used</label>
+                  <label class="check"><input type="checkbox" name="type" value="system" checked /> System notes</label>
+                </fieldset>
+              </details>
+              <button type="button" class="btn btn-small" id="clear-filters">Clear search and filters</button>
+            </form>
+            <p id="list-count" class="list-count" aria-live="polite"></p>
+            <ul id="conv-list" class="conv-list" aria-label="Conversation list"></ul>
+            <button type="button" class="btn btn-small" id="list-more" hidden>Show more conversations</button>
+          </div>
+
+          <div id="chat" class="chat" aria-live="off">
+            <p class="empty">Choose a conversation from the list to read it.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUMMARY -->
+      <section id="view-summary" class="view" aria-labelledby="summary-title" hidden>
+        <h1 id="summary-title" tabindex="-1">Summary</h1>
+        <p id="no-data-summary" class="empty">No file is open yet. <button type="button" class="btn-link inline" data-goto="open">Open a file</button> to see a summary.</p>
+        <div id="summary-body"></div>
+      </section>
+
+      <!-- HELP -->
+      <section id="view-help" class="view help" aria-labelledby="help-title" hidden>
+        <h1 id="help-title" tabindex="-1">Help</h1>
+
+        <h2>What is this tool?</h2>
+        <p>Claude is an AI assistant made by Anthropic. Claude keeps a record of your conversations. This tool lets you read those records in a clear, simple way.</p>
+        <p>This tool was made by Canadians Against Cyber Fraud Foundation (CACFF). It is free and open source.</p>
+
+        <h2>Is my information safe?</h2>
+        <ul>
+          <li>Your file is read only by this page, inside your own web browser.</li>
+          <li>Nothing is uploaded. There is no server that receives your files.</li>
+          <li>The page has a security rule that blocks it from connecting to the internet at all.</li>
+          <li>Your conversations are not saved. When you close this page, they are gone from it.</li>
+          <li>The only thing saved is your choice of text size, colours and filters, so the page looks the way you like next time.</li>
+        </ul>
+
+        <h2>Which files can I open?</h2>
+        <p>There are two kinds:</p>
+        <ol>
+          <li><strong>Claude Code logs.</strong> Claude Code is a version of Claude that runs on your computer. It saves each conversation as a file ending in <code>.jsonl</code>.</li>
+          <li><strong>A Claude website export.</strong> If you use Claude on the website or in the desktop app, you can ask for a copy of your conversations. You get a <code>.zip</code> file.</li>
+        </ol>
+
+        <h2>Where are my Claude Code log files?</h2>
+        <p>They are in a hidden folder called <code>.claude</code> inside your home folder. Inside it, open the <code>projects</code> folder. There is one folder for each project you worked on. Each <code>.jsonl</code> file inside is one conversation.</p>
+        <p>Claude Code may delete older logs on its own after a while, often after about 30 days.</p>
+
+        <h3>On a Mac</h3>
+        <ol>
+          <li>Open <strong>Finder</strong>.</li>
+          <li>In the menu bar at the top, click <strong>Go</strong>, then <strong>Go to Folder</strong>.</li>
+          <li>Type <code>~/.claude/projects</code> and press <kbd>Return</kbd>.</li>
+          <li>Open a project folder and drag a <code>.jsonl</code> file onto this page.</li>
+        </ol>
+        <p>Tip: in a Finder window, press <kbd>Command</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> (period) to show or hide hidden folders.</p>
+
+        <h3>On Windows</h3>
+        <ol>
+          <li>Open <strong>File Explorer</strong>.</li>
+          <li>Click in the address bar at the top.</li>
+          <li>Type <code>%USERPROFILE%\.claude\projects</code> and press <kbd>Enter</kbd>.</li>
+          <li>Open a project folder and drag a <code>.jsonl</code> file onto this page.</li>
+        </ol>
+
+        <h3>On Linux</h3>
+        <ol>
+          <li>Open your file manager.</li>
+          <li>Press <kbd>Ctrl</kbd> + <kbd>L</kbd> to type a location.</li>
+          <li>Type <code>~/.claude/projects</code> and press <kbd>Enter</kbd>.</li>
+          <li>If you do not see the folder, press <kbd>Ctrl</kbd> + <kbd>H</kbd> to show hidden folders.</li>
+        </ol>
+
+        <h2>How do I get my Claude website export?</h2>
+        <ol>
+          <li>Go to the Claude website or open the Claude desktop app. You cannot do this from the phone app.</li>
+          <li>Click your name or initials in the lower left corner.</li>
+          <li>Click <strong>Settings</strong>, then <strong>Privacy</strong>.</li>
+          <li>Click <strong>Export data</strong>.</li>
+          <li>Wait for an email with a download link. Download the file right away. The link stops working after 24 hours and may only work once.</li>
+          <li>Open the downloaded <code>.zip</code> file in this tool. You do not need to unzip it first.</li>
+        </ol>
+        <p>On a work account (Team or Enterprise), the account owner may need to turn on exports for you first.</p>
+
+        <h2>What do the words mean?</h2>
+        <dl>
+          <dt>Claude's thinking</dt>
+          <dd>Notes Claude wrote to itself before answering. They are hidden at first. Click to open them.</dd>
+          <dt>Tools Claude used</dt>
+          <dd>Actions Claude took for you, like searching the web, reading a file or running a command. You can see what Claude asked for and what came back.</dd>
+          <dt>System notes</dt>
+          <dd>Automatic messages added by the software, not typed by you.</dd>
+          <dt>Tokens</dt>
+          <dd>Claude reads and writes text in small pieces called tokens. One token is about four letters of English. Token counts show how much Claude read and wrote.</dd>
+          <dt>Skipped lines</dt>
+          <dd>Parts of a file that were damaged or could not be read. The rest of the file still opens.</dd>
+        </dl>
+
+        <h2>How do I save or print a conversation?</h2>
+        <p>Open a conversation. Then use one of the buttons at the top:</p>
+        <ul>
+          <li><strong>Save as a text file</strong> saves it in Markdown format. Markdown is plain text that any computer can open.</li>
+          <li><strong>Print or save as PDF</strong> opens your printer window. To make a PDF, choose "Save as PDF" as the printer.</li>
+        </ul>
+
+        <h2>Use it without the internet</h2>
+        <p>This whole tool is one web page file. You can <a href="./cacff-log-viewer.html" download>download the offline copy</a> and open it any time, even with no internet connection.</p>
+
+        <h2>Think you saw a scam?</h2>
+        <p>If a conversation shows you may have been targeted by fraud, contact your bank and the Canadian Anti-Fraud Centre.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>CACFF Claude Log Viewer. Free and open source under the MIT License. Not made by or connected to Anthropic.</p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,62 @@
+[
+  {
+    "uuid": "sample-conv-0001",
+    "name": "Is this grandparent phone call real?",
+    "created_at": "2026-12-01T18:20:00.000000Z",
+    "updated_at": "2026-12-01T18:24:00.000000Z",
+    "account": { "uuid": "sample-account" },
+    "chat_messages": [
+      {
+        "uuid": "sample-msg-0001",
+        "sender": "human",
+        "text": "Someone called saying they were my grandson and needed bail money in gift cards. What should I do?",
+        "content": [{ "type": "text", "text": "Someone called saying they were my grandson and needed bail money in gift cards. What should I do?" }],
+        "created_at": "2026-12-01T18:20:00.000000Z",
+        "updated_at": "2026-12-01T18:20:00.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "sample-msg-0002",
+        "sender": "assistant",
+        "text": "",
+        "content": [
+          { "type": "thinking", "thinking": "This is the well known grandparent scam. Give calm, clear steps." },
+          { "type": "text", "text": "This is a common scam. Hang up. Call your grandson or another family member on a number you already know. Real police and courts never ask for gift cards." }
+        ],
+        "created_at": "2026-12-01T18:20:09.000000Z",
+        "updated_at": "2026-12-01T18:20:09.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "sample-msg-0003",
+        "sender": "human",
+        "text": "Who can I report it to?",
+        "created_at": "2026-12-01T18:23:00.000000Z",
+        "attachments": [{ "file_name": "call-notes.txt", "file_type": "text/plain", "extracted_content": "Caller said he was in jail." }],
+        "files": []
+      },
+      {
+        "uuid": "sample-msg-0004",
+        "sender": "assistant",
+        "content": [
+          { "type": "tool_use", "name": "web_search", "input": { "query": "report fraud Canada" } },
+          { "type": "tool_result", "name": "web_search", "content": [{ "type": "text", "text": "Sample search result: Canadian Anti-Fraud Centre" }] },
+          { "type": "text", "text": "You can report it to your local police and to the Canadian Anti-Fraud Centre." }
+        ],
+        "created_at": "2026-12-01T18:24:00.000000Z"
+      }
+    ]
+  },
+  {
+    "uuid": "sample-conv-0002",
+    "name": "",
+    "created_at": "2026-12-03T14:00:00.000000Z",
+    "updated_at": "2026-12-03T14:01:00.000000Z",
+    "chat_messages": [
+      { "uuid": "sample-msg-0005", "sender": "human", "text": "How do I make a strong password I can remember?", "created_at": "2026-12-03T14:00:00.000000Z" },
+      { "uuid": "sample-msg-0006", "sender": "assistant", "text": "Use three or four random words together, like a short silly sentence. Add a number. Use a different one for every important account.", "created_at": "2026-12-03T14:01:00.000000Z" }
+    ]
+  }
+]

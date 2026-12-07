@@ -1,0 +1,28 @@
+{
+  "name": "cacff-log-viewer",
+  "version": "0.1.0",
+  "description": "CACFF Claude Log Viewer: read your Claude conversation logs privately, in your own browser.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/check-build.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "samples": "node scripts/make-sample-zip.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
