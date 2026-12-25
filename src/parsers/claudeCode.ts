@@ -1,5 +1,6 @@
 import type { Conversation, Message, ParseResult, Role, Usage } from '../types';
-import { buildSearchText, firstUserText, isObject, makeTitle, normalizeContent, num, str } from './content';
+import { jsonTooDeep } from '../limits';
+import { buildSearchText, firstUserText, isObject, linkToolResults, makeTitle, normalizeContent, num, str } from './content';
 
 interface Draft {
   id: string;
@@ -19,6 +20,8 @@ export class ClaudeCodeParser {
   private customTitles = new Map<string, string>();
   skipped = 0;
   total = 0;
+  /** Lines skipped because they were nested too deeply. */
+  tooDeep = 0;
 
   constructor(private fileName: string) {}
 
@@ -26,6 +29,12 @@ export class ClaudeCodeParser {
     const line = raw.trim();
     if (!line) return;
     this.total++;
+    // Only long lines can be nested deeply enough to matter, so short lines skip the check.
+    if (line.length > 4096 && jsonTooDeep(line)) {
+      this.skipped++;
+      this.tooDeep++;
+      return;
+    }
     let rec: unknown;
     try {
       rec = JSON.parse(line);
@@ -112,6 +121,7 @@ export class ClaudeCodeParser {
     const drafts = [...this.drafts.values()].filter((d) => d.messages.length > 0);
     for (const d of drafts) {
       d.messages = d.messages.filter((m) => m.blocks.length > 0 || m.usage);
+      linkToolResults(d.messages);
       const ids = new Set(d.messages.map((m) => m.id));
       const summary =
         this.summaries.findLast((s) => s.leafUuid && ids.has(s.leafUuid))?.summary ??
@@ -137,7 +147,8 @@ export class ClaudeCodeParser {
       skipped: this.skipped,
       total: this.total,
       files: [this.fileName],
-      warnings: [],
+      warnings: this.tooDeep ? [`${this.fileName}: part of this file is built in an unusual way and was skipped.`] : [],
+      parts: conversations.length ? [{ kind: 'claude-code', count: conversations.length }] : [],
     };
   }
 }

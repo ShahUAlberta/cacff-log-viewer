@@ -42,6 +42,7 @@ export function inDateRange(iso: string | undefined, from?: string, to?: string)
 export function blockVisible(m: Message, b: Block, t: TypeFilter): boolean {
   if (b.kind === 'thinking') return t.thinking;
   if (b.kind === 'tool_use' || b.kind === 'tool_result') return t.tools;
+  if (b.kind === 'notice') return t.system;
   if (m.role === 'system') return t.system;
   if (m.role === 'user') return t.user;
   return t.assistant;

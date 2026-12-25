@@ -12,26 +12,29 @@ It is made by [Canadians Against Cyber Fraud Foundation (CACFF)](#about-cacff).
 - **The page cannot connect to the internet.** A strict security rule (a Content Security Policy with `connect-src 'none'`) blocks every network request.
 - **No tracking.** No analytics, no cookies, no ads, no outside fonts or scripts.
 - **Nothing from your files is saved.** Close the page and your conversations are gone from it.
-- **Only your display choices are saved.** Text size, colours and filter choices are kept in your browser so the page looks the way you like.
+- **Only your display choices are saved.** Text size, colours and which parts of a message to show are kept in your browser. Search words and dates are not saved.
 
 You do not have to trust us on this. The code is open. The build check in `scripts/check-build.mjs` fails if the page ever links to another website.
 
 ## What it does
 
 - Opens **Claude Code logs** (`.jsonl` files from `~/.claude/projects/`).
-- Opens a **Claude website export** (the `.zip` file, or the `conversations.json` inside it).
+- Opens a **Claude website export** (one or more `.zip` files, or the `conversations.json` inside).
+- Understands the newer export that comes in several parts. It reads your conversations and tells you which other parts it found (projects, memory, sign-in history and others). It keeps nothing from those other parts.
 - Shows each conversation as an easy-to-read chat with dates and times.
-- Hides Claude's thinking and tool details until you click to open them.
+- Hides Claude's thinking and tool details until you click to open them. When an export only has a summary of the thinking, it shows the summary.
+- Names the app behind each tool step, for example "Claude used Gmail".
 - Lets you search for words and filter by date and by type of message.
 - Shows a summary: number of conversations, messages per day, tools used and token counts.
 - Saves a conversation as a Markdown text file, or prints it and saves it as a PDF.
 - Has a plain-language Help page that explains where to find your files.
 - Opens big files (50 MB and more) without freezing. The reading happens in the background.
 - Skips damaged lines and tells you how many were skipped.
+- Refuses unsafe files with a plain message: zip files that unpack to far more than their size, zip files with too many files, and data nested too deeply.
 
 ## Made for everyone
 
-Many people who use this tool are seniors. So the tool has:
+This tool is for the general public. Many people who use it are seniors or are helping someone else. So the tool has:
 
 - Large text by default, with "Large" and "Largest" options.
 - High-contrast light and dark colours.
@@ -40,11 +43,29 @@ Many people who use this tool are seniors. So the tool has:
 - Plain English labels and no jargon.
 - Screen reader support, including a table version of the chart.
 
-We aim to meet WCAG 2.1 level AA.
+We aim to meet WCAG 2.2 level AA. A full review and testing with users are planned before version 1.0.
 
 ## Use it offline
 
-The whole tool is one HTML file. Download `cacff-log-viewer.html` from the [latest Pages site](https://shahualberta.github.io/cacff-log-viewer/cacff-log-viewer.html) or from the build artifact in GitHub Actions. Open it in any modern browser. It works with no internet connection.
+The whole tool is one HTML file. Download `cacff-log-viewer.html` from the [latest release](https://github.com/ShahUAlberta/cacff-log-viewer/releases/latest) or from the [Pages site](https://shahualberta.github.io/cacff-log-viewer/cacff-log-viewer.html). Open it in any modern browser. It works with no internet connection.
+
+### Check that your copy is genuine
+
+Each release lists a SHA-256 hash in `SHA256SUMS.txt`. A hash is a fingerprint of the file. If your copy has the same hash, it is the same file we built.
+
+```bash
+# Mac or Linux
+shasum -a 256 cacff-log-viewer.html
+
+# Windows (PowerShell)
+Get-FileHash cacff-log-viewer.html -Algorithm SHA256
+```
+
+Each release file also has a build attestation. It proves the file was built by this repository's GitHub Actions workflow:
+
+```bash
+gh attestation verify cacff-log-viewer.html --repo ShahUAlberta/cacff-log-viewer
+```
 
 ## Try it with fake data
 
@@ -63,7 +84,7 @@ The app also has "Try a sample" buttons on its first page.
 You need Node.js 22 or newer.
 
 ```bash
-npm ci          # install the pinned dependencies
+npm ci --ignore-scripts   # install the pinned dependencies
 npm run dev     # run a local copy with live reload
 npm test        # run the parser tests (fake data only)
 npm run build   # build dist/index.html and add the security policy
@@ -80,6 +101,8 @@ Notes:
 
 ```
 src/parsers/   Readers for Claude Code logs and claude.ai exports
+src/parsers/registry.ts  One reader per kind of export file. Add new formats here.
+src/limits.ts  Safety limits for large or hostile files
 src/worker.ts  Background worker that reads files
 src/filters.ts Search and filter logic
 src/stats.ts   Summary numbers
@@ -93,6 +116,8 @@ samples/       Fake sample logs
 
 The GitHub Actions workflow runs the tests and the build on every push and pull request.
 On the `main` branch it also deploys the site to GitHub Pages.
+
+To publish a release, update the version in `package.json` and `CHANGELOG.md`, then push a tag such as `v0.2.0`. The release workflow builds the file, records its SHA-256 hash, signs a build attestation and creates the GitHub Release.
 
 ## Reporting a security problem
 

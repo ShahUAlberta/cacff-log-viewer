@@ -63,7 +63,7 @@
       <!-- OPEN -->
       <section id="view-open" class="view" aria-labelledby="open-title">
         <h1 id="open-title" tabindex="-1">Open your Claude conversations</h1>
-        <p class="lead">Choose a file from your computer. You can open Claude Code log files (they end in <code>.jsonl</code>) or the export file from the Claude website (a <code>.zip</code> file, or the <code>conversations.json</code> file inside it).</p>
+        <p class="lead">Choose a file from your computer. You can open Claude Code log files (they end in <code>.jsonl</code>) or the export from the Claude website (one or more <code>.zip</code> files, or the <code>conversations.json</code> file inside).</p>
 
         <div id="drop-zone" class="drop-zone">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="drop-icon"><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5zM12 11l-4 4h3v4h2v-4h3z"/></svg>
@@ -164,14 +164,14 @@
           <li>Nothing is uploaded. There is no server that receives your files.</li>
           <li>The page has a security rule that blocks it from connecting to the internet at all.</li>
           <li>Your conversations are not saved. When you close this page, they are gone from it.</li>
-          <li>The only thing saved is your choice of text size, colours and filters, so the page looks the way you like next time.</li>
+          <li>The only thing saved is your choice of text size, colours and which parts of a message to show. Search words and dates are not saved.</li>
         </ul>
 
         <h2>Which files can I open?</h2>
         <p>There are two kinds:</p>
         <ol>
           <li><strong>Claude Code logs.</strong> Claude Code is a version of Claude that runs on your computer. It saves each conversation as a file ending in <code>.jsonl</code>.</li>
-          <li><strong>A Claude website export.</strong> If you use Claude on the website or in the desktop app, you can ask for a copy of your conversations. You get a <code>.zip</code> file.</li>
+          <li><strong>A Claude website export.</strong> If you use Claude on the website or in the desktop app, you can ask for a copy of your data. You get one or more <code>.zip</code> files.</li>
         </ol>
 
         <h2>Where are my Claude Code log files?</h2>
@@ -212,6 +212,8 @@
           <li>Wait for an email with a download link. Download the file right away. The link stops working after 24 hours and may only work once.</li>
           <li>Open the downloaded <code>.zip</code> file in this tool. You do not need to unzip it first.</li>
         </ol>
+        <p>Newer exports come in several parts. You get a small list file (its name starts with <code>manifest</code>) with a download link for each part. Download every part. The file with <code>conversations</code> in its name holds your chats. You can choose all the zip files at once.</p>
+        <p>The other parts hold things like your projects, what Claude remembers about you and your sign-in history. This version tells you which parts it found. It cannot show them yet, and it keeps nothing from them.</p>
         <p>On a work account (Team or Enterprise), the account owner may need to turn on exports for you first.</p>
 
         <h2>What do the words mean?</h2>
@@ -220,6 +222,10 @@
           <dd>Notes Claude wrote to itself before answering. They are hidden at first. Click to open them.</dd>
           <dt>Tools Claude used</dt>
           <dd>Actions Claude took for you, like searching the web, reading a file or running a command. You can see what Claude asked for and what came back.</dd>
+          <dt>Summary of Claude's thinking</dt>
+          <dd>Some exports do not include Claude's full thinking. They include a short summary instead.</dd>
+          <dt>Instructions added by the Claude app</dt>
+          <dd>Text the Claude app added to the conversation on its own. You did not type it. It is hidden at first.</dd>
           <dt>System notes</dt>
           <dd>Automatic messages added by the software, not typed by you.</dd>
           <dt>Tokens</dt>

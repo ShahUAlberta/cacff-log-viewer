@@ -12,6 +12,8 @@ export interface Stats {
   tokens: { input: number; output: number; cacheRead: number; cacheWrite: number };
   hasTokens: boolean;
   models: { name: string; count: number }[];
+  /** Replies that were stopped or empty in the export. */
+  emptyReplies: number;
   firstDay?: string;
   lastDay?: string;
 }
@@ -36,10 +38,12 @@ export function computeStats(list: Conversation[], from?: string, to?: string): 
     tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     hasTokens: false,
     models: [],
+    emptyReplies: 0,
   };
   for (const c of list) {
     if (!conversationInRange(c, from, to)) continue;
     s.conversations++;
+    s.emptyReplies += c.emptyMessages ?? 0;
     for (const m of c.messages) {
       if ((from || to) && m.timestamp && !inDateRange(m.timestamp, from, to)) continue;
       const toolUses = m.blocks.filter((b) => b.kind === 'tool_use');

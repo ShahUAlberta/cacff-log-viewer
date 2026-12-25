@@ -7,9 +7,9 @@ const data: unknown = JSON.parse(readFileSync(new URL('../samples/claude-ai-conv
 describe('claude.ai export parser', () => {
   it('reads every fake conversation', () => {
     const r = parseClaudeAiData(data);
-    expect(r.conversations).toHaveLength(2);
+    expect(r.conversations).toHaveLength(3);
     expect(r.skipped).toBe(0);
-    expect(r.total).toBe(2);
+    expect(r.total).toBe(3);
   });
 
   it('uses the content list when present, including thinking and tools', () => {
