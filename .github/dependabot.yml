@@ -1,5 +1,7 @@
 # Dependabot opens a pull request when a dependency has an update.
 # Every update is reviewed by a person before it is merged.
+#
+# Updates are grouped, so there are a few pull requests a week and not one for each package.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,8 +9,26 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      # Small updates (for example 8.4.1 to 8.4.5) arrive together in one pull request.
+      # A big jump (for example 5 to 7) still gets its own pull request, so it gets its own look.
+      small-updates:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # The Node type definitions should match the Node version used to build.
+      # Raise them by hand, together with the Node version in the workflows.
+      - dependency-name: '@types/node'
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      # All GitHub Actions updates arrive together in one pull request.
+      actions:
+        patterns:
+          - '*'
