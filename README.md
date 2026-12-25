@@ -155,7 +155,7 @@ samples/       Fake sample logs
 The GitHub Actions workflow runs the tests and the build on every push and pull request.
 On the `main` branch it also deploys the site to GitHub Pages.
 
-To publish a release, update the version in `package.json` and `CHANGELOG.md`, then push a tag such as `v0.2.0`. The release workflow builds the file, records its SHA-256 hash, signs a build attestation and creates the GitHub Release.
+To publish a release, update the version in `package.json` and `CHANGELOG.md`. Then open the **Actions** tab, choose **Release** and click **Run workflow**. Pushing a tag such as `v0.2.0` does the same thing. The release workflow builds the file, records its SHA-256 hash, signs a build attestation and creates the GitHub Release.
 
 ## How the project is run
 
