@@ -14,5 +14,7 @@ export default defineConfig({
     sourcemap: false,
     reportCompressedSize: false,
   },
-  worker: { format: 'es' },
+  // A classic (not module) worker. Browsers refuse to start a module worker when the page
+  // is opened straight from disk, and the offline copy must work that way.
+  worker: { format: 'iife' },
 });

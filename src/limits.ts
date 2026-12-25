@@ -12,6 +12,8 @@ export const MAX_ZIP_RATIO = 100;
 export const ZIP_RATIO_MIN_BYTES = 20 * MB;
 /** A zip with more files than this is not opened. */
 export const MAX_ZIP_FILES = 10_000;
+/** One conversation, or one whole JSON object file, larger than this is skipped. */
+export const MAX_ITEM_BYTES = 256 * MB;
 /** JSON nested deeper than this is skipped. */
 export const MAX_JSON_DEPTH = 64;
 

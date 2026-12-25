@@ -1,4 +1,4 @@
-import type { ParseResult, PartKind } from '../types';
+import type { ParseOptions, ParseResult, PartKind } from '../types';
 import { parseClaudeAiData } from './claudeAi';
 import { isObject } from './content';
 
@@ -10,7 +10,7 @@ import { isObject } from './content';
 export interface JsonReader {
   id: PartKind;
   detect(value: unknown, fileName: string): number;
-  parse(value: unknown, fileName: string): ParseResult;
+  parse(value: unknown, fileName: string, options?: ParseOptions): ParseResult;
 }
 
 function result(fileName: string, kind: PartKind, count: number, warnings: string[] = []): ParseResult {
@@ -43,7 +43,7 @@ const conversations: JsonReader = {
     }
     return isObject(v) && Array.isArray(v.conversations) ? 0.9 : 0;
   },
-  parse: (v, fileName) => parseClaudeAiData(v, fileName),
+  parse: (v, fileName, options) => parseClaudeAiData(v, fileName, options),
 };
 
 /*

@@ -15,9 +15,32 @@ export function num(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 }
 
+/**
+ * Longest tool result kept in memory. Tool results are the biggest part of a real export.
+ * The rest can be read again from the file when the reader asks for it.
+ */
+export const TOOL_RESULT_CHARS = 20_000;
+
+/**
+ * Makes a fresh copy of the start of a long text.
+ * A plain slice() can keep the whole long text alive in memory. This copy does not.
+ */
+function freshStart(text: string, chars: number): string {
+  return new TextDecoder().decode(new TextEncoder().encode(text.slice(0, chars)));
+}
+
 function clip(text: string): string {
   if (text.length <= MAX_BLOCK_CHARS) return text;
-  return text.slice(0, MAX_BLOCK_CHARS) + `\n\n[This part was very long. The last ${(text.length - MAX_BLOCK_CHARS).toLocaleString('en-CA')} characters are not shown.]`;
+  return freshStart(text, MAX_BLOCK_CHARS) + `\n\n[This part was very long. The last ${(text.length - MAX_BLOCK_CHARS).toLocaleString('en-CA')} characters are not shown.]`;
+}
+
+/** Shortens a tool result to the given length and records how much was left out. */
+function clipResult(block: Block, cap: number): Block {
+  if (block.text.length > cap) {
+    block.cut = block.text.length - cap;
+    block.text = freshStart(block.text, cap);
+  }
+  return block;
 }
 
 function safeJson(v: unknown): string {
@@ -54,7 +77,7 @@ export function contentToText(content: unknown): string {
 }
 
 /** Normalizes Anthropic-style message content (a string or a list of parts) into blocks. */
-export function normalizeContent(content: unknown): Block[] {
+export function normalizeContent(content: unknown, toolCap = TOOL_RESULT_CHARS): Block[] {
   if (typeof content === 'string') {
     return content.trim() ? [{ kind: 'text', text: clip(content) }] : [];
   }
@@ -103,10 +126,13 @@ export function normalizeContent(content: unknown): Block[] {
         // Only the readable content is kept. Large extra copies of the same result
         // (structured_content, display_content, meta) are left behind on purpose.
         blocks.push(
-          withToolDetails(
-            { kind: 'tool_result', toolName: str(part.name), isError: part.is_error === true, text: clip(contentToText(part.content)) },
-            str(part.tool_use_id),
-            part,
+          clipResult(
+            withToolDetails(
+              { kind: 'tool_result', toolName: str(part.name), isError: part.is_error === true, text: clip(contentToText(part.content)) },
+              str(part.tool_use_id),
+              part,
+            ),
+            toolCap,
           ),
         );
         break;
@@ -205,12 +231,6 @@ export function makeTitle(text: string | undefined): string {
   const oneLine = text.replace(/<[^>]{1,40}>/g, ' ').replace(/\s+/g, ' ').trim();
   if (!oneLine) return 'Untitled conversation';
   return oneLine.length > 80 ? oneLine.slice(0, 77).trimEnd() + '...' : oneLine;
-}
-
-export function buildSearchText(c: Pick<Conversation, 'title' | 'messages' | 'summary'>): string {
-  const parts: string[] = [c.title, c.summary ?? ''];
-  for (const m of c.messages) for (const b of m.blocks) parts.push(b.toolName ?? '', b.appName ?? '', b.text);
-  return parts.join('\n').toLowerCase();
 }
 
 /** Sorts newest first, using the last activity time. */

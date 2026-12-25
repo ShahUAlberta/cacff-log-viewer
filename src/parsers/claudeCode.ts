@@ -1,6 +1,6 @@
-import type { Conversation, Message, ParseResult, Role, Usage } from '../types';
+import type { Conversation, Message, ParseOptions, ParseResult, Role, Usage } from '../types';
 import { jsonTooDeep } from '../limits';
-import { buildSearchText, firstUserText, isObject, linkToolResults, makeTitle, normalizeContent, num, str } from './content';
+import { MAX_BLOCK_CHARS, firstUserText, isObject, linkToolResults, makeTitle, normalizeContent, num, str } from './content';
 
 interface Draft {
   id: string;
@@ -23,7 +23,19 @@ export class ClaudeCodeParser {
   /** Lines skipped because they were nested too deeply. */
   tooDeep = 0;
 
-  constructor(private fileName: string) {}
+  private onlySession?: string;
+  private toolCap?: number;
+
+  constructor(
+    private fileName: string,
+    options: ParseOptions = {},
+  ) {
+    if (options.only?.startsWith('cc:')) {
+      this.onlySession = options.only.slice(3);
+      // When one session is asked for by name, its tool results are kept whole.
+      this.toolCap = MAX_BLOCK_CHARS;
+    }
+  }
 
   addLine(raw: string): void {
     const line = raw.trim();
@@ -65,6 +77,7 @@ export class ClaudeCodeParser {
     }
 
     const sessionId = str(rec.sessionId) ?? this.fileName;
+    if (this.onlySession !== undefined && sessionId !== this.onlySession) return;
     let draft = this.drafts.get(sessionId);
     if (!draft) {
       draft = { id: sessionId, messages: [] };
@@ -91,7 +104,7 @@ export class ClaudeCodeParser {
 
     let role: Role = type === 'assistant' ? 'assistant' : 'user';
     if (rec.isMeta === true) role = 'system';
-    const blocks = normalizeContent(msg.content);
+    const blocks = normalizeContent(msg.content, this.toolCap);
     const apiId = role === 'assistant' ? str(msg.id) : undefined;
     const usage = readUsage(msg.usage);
     const model = str(msg.model);
@@ -137,9 +150,7 @@ export class ClaudeCodeParser {
         startedAt: stamps[0],
         updatedAt: stamps[stamps.length - 1],
         messages: d.messages,
-        searchText: '',
       };
-      conv.searchText = buildSearchText(conv);
       conversations.push(conv);
     }
     return {
@@ -165,8 +176,8 @@ function readUsage(u: unknown): Usage | undefined {
 }
 
 /** Convenience wrapper for tests and small files. */
-export function parseClaudeCodeText(text: string, fileName = 'session.jsonl'): ParseResult {
-  const p = new ClaudeCodeParser(fileName);
+export function parseClaudeCodeText(text: string, fileName = 'session.jsonl', options: ParseOptions = {}): ParseResult {
+  const p = new ClaudeCodeParser(fileName, options);
   for (const line of text.split(/\r?\n/)) p.addLine(line);
   return p.finish();
 }

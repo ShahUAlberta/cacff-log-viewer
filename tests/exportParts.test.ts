@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { ALL_TYPES, visibleBlocks } from '../src/filters';
+import { ALL_TYPES, conversationMatchCount, makeMatcher, visibleBlocks } from '../src/filters';
 import { MAX_JSON_DEPTH, MAX_ZIP_FILES, jsonTooDeep } from '../src/limits';
 import { conversationToMarkdown } from '../src/markdown';
 import { mergeResults, parseBytes, parseClaudeAiData, parseClaudeCodeText } from '../src/parsers';
@@ -169,7 +169,7 @@ describe('newer conversation content', () => {
 
   it('leaves the heavy extra copies of tool results behind', () => {
     const c = newConv();
-    expect(c.searchText).toContain('urgent: confirm your account');
+    expect(conversationMatchCount(c, makeMatcher('urgent: confirm your account'))).toBe(1);
     expect(JSON.stringify(c)).not.toContain('SAMPLE-STRUCTURED-COPY');
     expect(JSON.stringify(c)).not.toContain('SAMPLE-DISPLAY-COPY');
   });

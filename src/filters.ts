@@ -64,9 +64,32 @@ export function normalizeQuery(q: string): string {
   return q.trim().toLowerCase();
 }
 
+/**
+ * Counts how often the search words appear in a piece of text, ignoring upper and lower case.
+ * It searches the text as it is, so no second lower-case copy of every conversation is kept in memory.
+ */
+export function makeMatcher(query: string): (text: string | undefined) => number {
+  const q = normalizeQuery(query);
+  if (!q) return () => 0;
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  return (text) => {
+    if (!text) return 0;
+    let n = 0;
+    re.lastIndex = 0;
+    while (re.exec(text)) n++;
+    return n;
+  };
+}
+
+/** Number of matches in a conversation: its title, summary, tool and app names, and every part of every message. */
+export function conversationMatchCount(c: Conversation, count: (text: string | undefined) => number): number {
+  let n = count(c.title) + count(c.summary);
+  for (const m of c.messages) for (const b of m.blocks) n += count(b.toolName) + count(b.appName) + count(b.text);
+  return n;
+}
+
 export function conversationMatches(c: Conversation, f: Filters): boolean {
-  const q = normalizeQuery(f.query);
-  if (q && !c.searchText.includes(q)) return false;
+  if (normalizeQuery(f.query) && conversationMatchCount(c, makeMatcher(f.query)) === 0) return false;
   return conversationInRange(c, f.from, f.to);
 }
 
