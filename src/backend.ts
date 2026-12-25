@@ -1,24 +1,27 @@
 import ParserWorker from './worker?worker&inline';
 import type { WorkerRequest, WorkerResponse } from './worker';
-import { Store, type Query } from './store';
-import type { Stats } from './stats';
-import type { Conversation, Hit, LoadSummary, ProgressFn } from './types';
+import { STORE_METHODS, Store, type StoreMethod } from './store';
+import type { LoadSummary, ProgressFn } from './types';
 
-/** What the page can ask for. The conversations themselves stay behind this. */
-export interface Backend {
+/**
+ * What the page can ask for. Everything that is open stays behind this.
+ * Each store method becomes a function that returns a promise.
+ */
+export type Backend = {
   load(files: File[], onProgress: ProgressFn): Promise<LoadSummary>;
-  query(query: Query): Promise<Hit[]>;
-  /** One conversation. With full = true, its tool results are read again from the file and kept whole. */
-  get(id: string, full?: boolean): Promise<Conversation | undefined>;
-  stats(from?: string, to?: string): Promise<Stats>;
-  clear(): Promise<void>;
-}
+} & {
+  [K in StoreMethod]: (...args: Parameters<Store[K]>) => Promise<Awaited<ReturnType<Store[K]>>>;
+};
 
 const WORKER_FAILED = 'worker-failed';
 
-type Ask = WorkerRequest extends infer R ? (R extends { id: number } ? Omit<R, 'id'> : never) : never;
+interface Transport {
+  load(files: File[], onProgress: ProgressFn): Promise<LoadSummary>;
+  call(method: StoreMethod, args: unknown[]): Promise<unknown>;
+  stop(): void;
+}
 
-class WorkerBackend implements Backend {
+class WorkerTransport implements Transport {
   private worker: Worker;
   private nextId = 1;
   private waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
@@ -48,33 +51,24 @@ class WorkerBackend implements Backend {
     };
   }
 
-  private ask<T>(req: Ask): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
+  private ask(req: { type: 'load'; files: File[] } | { type: 'call'; method: StoreMethod; args: unknown[] }): Promise<unknown> {
+    return new Promise((resolve, reject) => {
       if (this.dead) {
         reject(new Error(WORKER_FAILED));
         return;
       }
       const id = this.nextId++;
-      this.waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      this.waiting.set(id, { resolve, reject });
       this.worker.postMessage({ ...req, id } as WorkerRequest);
     });
   }
 
   load(files: File[], onProgress: ProgressFn) {
     this.onProgress = onProgress;
-    return this.ask<LoadSummary>({ type: 'load', files });
+    return this.ask({ type: 'load', files }) as Promise<LoadSummary>;
   }
-  query(query: Query) {
-    return this.ask<Hit[]>({ type: 'query', query });
-  }
-  get(id: string, full = false) {
-    return this.ask<Conversation | undefined>({ type: 'get', convId: id, full });
-  }
-  stats(from?: string, to?: string) {
-    return this.ask<Stats>({ type: 'stats', from, to });
-  }
-  clear() {
-    return this.ask<void>({ type: 'clear' });
+  call(method: StoreMethod, args: unknown[]) {
+    return this.ask({ type: 'call', method, args });
   }
   stop() {
     this.worker.terminate();
@@ -82,23 +76,15 @@ class WorkerBackend implements Backend {
 }
 
 /** Backup plan if the browser cannot run a background worker. Slower, but still private. */
-class PageBackend implements Backend {
+class PageTransport implements Transport {
   private store = new Store();
   load(files: File[], onProgress: ProgressFn) {
     return this.store.load(files, onProgress);
   }
-  async query(query: Query) {
-    return this.store.query(query);
+  async call(method: StoreMethod, args: unknown[]) {
+    return (this.store[method] as (...a: unknown[]) => unknown)(...args);
   }
-  async get(id: string, full = false) {
-    return full ? this.store.getFull(id) : this.store.get(id);
-  }
-  async stats(from?: string, to?: string) {
-    return this.store.stats(from, to);
-  }
-  async clear() {
-    this.store.clear();
-  }
+  stop() {}
 }
 
 /**
@@ -106,38 +92,52 @@ class PageBackend implements Backend {
  * If the worker cannot start, or fails before anything was opened, the page does the work itself.
  */
 export function createBackend(): Backend {
-  let inner: Backend;
+  let inner: Transport;
   let usingWorker = true;
   let hasData = false;
+  /** Calls that set things up (the language) are replayed if the page has to take over. */
+  let language: unknown[] | undefined;
   try {
-    inner = new WorkerBackend();
+    inner = new WorkerTransport();
   } catch {
-    inner = new PageBackend();
+    inner = new PageTransport();
     usingWorker = false;
   }
-  return {
-    async load(files, onProgress) {
+  const takeOver = async () => {
+    inner.stop();
+    inner = new PageTransport();
+    usingWorker = false;
+    if (language) await inner.call('setLanguage', language);
+  };
+  const workerDied = (err: unknown) => usingWorker && !hasData && err instanceof Error && err.message === WORKER_FAILED;
+
+  const backend = {
+    async load(files: File[], onProgress: ProgressFn) {
       try {
         const r = await inner.load(files, onProgress);
         hasData = true;
         return r;
       } catch (err) {
-        const workerDied = usingWorker && err instanceof Error && err.message === WORKER_FAILED;
-        if (!workerDied || hasData) throw err;
-        (inner as WorkerBackend).stop();
-        inner = new PageBackend();
-        usingWorker = false;
+        if (!workerDied(err)) throw err;
+        await takeOver();
         const r = await inner.load(files, onProgress);
         hasData = true;
         return r;
       }
     },
-    query: (q) => inner.query(q),
-    get: (id, full) => inner.get(id, full),
-    stats: (from, to) => inner.stats(from, to),
-    async clear() {
-      hasData = false;
-      await inner.clear();
-    },
-  };
+  } as Record<string, unknown>;
+  for (const method of STORE_METHODS) {
+    backend[method] = async (...args: unknown[]) => {
+      if (method === 'setLanguage') language = args;
+      if (method === 'clear') hasData = false;
+      try {
+        return await inner.call(method, args);
+      } catch (err) {
+        if (!workerDied(err)) throw err;
+        await takeOver();
+        return inner.call(method, args);
+      }
+    };
+  }
+  return backend as Backend;
 }

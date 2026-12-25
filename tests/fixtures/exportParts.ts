@@ -3,6 +3,8 @@
 // PRIVATE_MARK strings stand in for private content. Tests check they are never kept.
 
 export const PRIVATE_MARK = 'PRIVATE-MARK-7f3a';
+/** Stands in for things that must never be kept at all: links, email addresses, account ids. */
+export const NEVER_MARK = 'NEVER-MARK-91c2';
 
 export const manifest = {
   instructions: 'Download each file below.',
@@ -10,8 +12,8 @@ export const manifest = {
   total_files: 2,
   version: 1,
   data_files: [
-    { batch_index: 0, export_url: `https://downloads.example/${PRIVATE_MARK}/a`, category: 'conversations', part: 0, filename: 'conversations-000.zip' },
-    { batch_index: 0, export_url: `https://downloads.example/${PRIVATE_MARK}/b`, category: 'memories', part: 0, filename: 'memories-000.zip' },
+    { batch_index: 0, export_url: `https://downloads.example/${NEVER_MARK}/a`, category: 'conversations', part: 0, filename: 'conversations-000.zip' },
+    { batch_index: 0, export_url: `https://downloads.example/${NEVER_MARK}/b`, category: 'memories', part: 0, filename: 'memories-000.zip' },
   ],
 };
 
@@ -25,7 +27,7 @@ export const memories = {
   project_memories: { 'fake-project': `Project memory ${PRIVATE_MARK}` },
 };
 
-export const users = [{ uuid: 'fake-account', full_name: 'Sample Person', email_address: `sample.${PRIVATE_MARK}@example.com`, verified_phone_number: '+1 555 0100' }];
+export const users = [{ uuid: 'fake-account', full_name: 'Sample Person', email_address: `sample.${NEVER_MARK}@example.com`, verified_phone_number: '+1 555 0100' }];
 
 export const loginHistory = {
   login_events: [
@@ -73,7 +75,7 @@ export const designChat = {
 export const cloudTranscripts = {
   claude_code_cloud: [
     { session_id: 'fake-session-1', role: 'assistant', created_at: '2026-12-01T06:00:00Z', part: 0, parts: 1, content: [{ type: 'tool_use', name: 'WebFetch', input: '{"url":"https://example.com"}', tool_use_id: 'c1', tool_origin: 'builtin' }] },
-    { session_id: 'fake-session-1', role: 'user', created_at: '2026-12-01T06:00:02Z', part: 0, parts: 1, content: [{ type: 'tool_result', tool_use_id: 'c1', is_error: false, content: [`Fake page ${PRIVATE_MARK}`] }] },
+    { session_id: 'fake-session-1', role: 'user', created_at: '2026-12-01T06:00:02Z', part: 0, parts: 1, content: [{ type: 'tool_result', tool_use_id: 'c1', is_error: false, content: ["Fake page text"] }] },
     { session_id: 'fake-session-2', role: 'assistant', created_at: '2026-12-02T06:00:00Z', part: 0, parts: 1, content: [{ type: 'text', content: ['All done'] }] },
   ],
 };
@@ -82,9 +84,28 @@ export const cloudRoutines = {
   claude_code_cloud: [{ routine_id: 'fake-routine', name: 'Morning check', prompt: `Check my inbox ${PRIVATE_MARK}`, schedule: { cron: '0 6 * * *' }, enabled: true, agent_id: 'fake-agent' }],
 };
 
+export const cloudRuns = {
+  claude_code_cloud: [
+    { routine_id: 'fake-routine', session_id: 'fake-session-1', scheduled_for: '2026-12-01T06:00:00Z', started_at: '2026-12-01T06:00:01Z', finished_at: '2026-12-01T06:02:00Z', status: 'succeeded' },
+    { routine_id: 'fake-routine', session_id: 'fake-session-9', scheduled_for: '2026-12-03T06:00:00Z', started_at: '2026-12-03T06:00:01Z', finished_at: '2026-12-03T06:00:09Z', status: 'failed' },
+  ],
+};
+
+export const cloudPosts = {
+  claude_code_cloud: [
+    { message_id: 'p1', text: 'Morning report is ready', body_format: 'text', author_agent_id: 'fake-agent', created_at: '2026-12-01T06:02:00Z', attachments: [], reactions: [] },
+    { message_id: 'p3', text: '', body_format: 'notice', notice: { text: 'A task was paused' }, created_at: '2026-12-02T08:00:00Z' },
+    { message_id: 'p2', text: 'Thanks. Please also check the calendar.', body_format: 'text', thread_root_message_id: 'p1', in_reply_to_message_id: 'p1', created_at: '2026-12-01T09:00:00Z' },
+  ],
+};
+
+export const cloudAgents = {
+  claude_code_cloud: [{ agent_id: 'fake-agent', name: 'Helper', description: 'Fake agent', instructions: `Do the morning check ${PRIVATE_MARK}`, instructions_withheld: false }],
+};
+
 export const frames = {
   artifacts: [
-    { id: 'fake-1', title: 'Budget', description: '', kind: 'artifact', type: 'code', link: `https://share.example/${PRIVATE_MARK}`, visibility: 'private', view_count: 2, unique_viewer_count: 1, public_view_count: 0, owner_account: 'fake-account', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z', last_used_on: '2026-11-02' },
+    { id: 'fake-1', title: 'Budget', description: '', kind: 'artifact', type: 'code', link: `https://share.example/${NEVER_MARK}`, visibility: 'private', view_count: 2, unique_viewer_count: 1, public_view_count: 0, owner_account: 'fake-account', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z', last_used_on: '2026-11-02' },
     { id: 'fake-2', title: 'Flyer', description: '', kind: 'page', type: 'claude_docs', link: 'https://share.example/2', visibility: 'public', view_count: 9, unique_viewer_count: 4, public_view_count: 3, owner_account: 'fake-account', created_at: '2026-11-03T00:00:00Z', updated_at: '2026-11-03T00:00:00Z', last_used_on: '2026-11-04' },
   ],
 };

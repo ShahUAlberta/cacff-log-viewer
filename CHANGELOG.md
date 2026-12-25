@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.4.0: All your Claude activity
+
+**New**
+
+- A **Your export** screen with a card for each part of the export that was found.
+- Cloud Claude Code sessions. Each is titled from the scheduled task that started it, and shows how the run ended.
+- **Scheduled tasks**: the name, the schedule in plain words, on or off, and failed runs.
+- Posts in shared spaces, with replies under the post they answer.
+- Claude Design chats.
+- **Projects**: name, description, instructions and documents. A document is read only when you ask for it.
+- **What Claude remembers**, **What you have shared** and **Check your sign-ins**. These three came one release early. They are private: shown only on their own screens, never searched, never counted in the Summary, never printed. IP addresses stay hidden until you ask for technical details.
+- Edits and retries: you read the final version. "Show earlier versions" shows the rest.
+- Web pages Claude cited are listed under a reply as plain text, not links.
+- "Show the text of this file" for attached files.
+- How long a tool step took.
+- A sample of a full export, so every screen can be tried with made-up data.
+- Advanced tools, off by default: whole-word and exact-case search, filters by connected app and tool, "Save as JSON", message details, and the keys `/`, `J` and `K`.
+- The Summary lists the connected apps Claude used.
+
+**Changed**
+
+- Links, email addresses, phone numbers and account numbers in the export are never kept.
+- The interface code is split into one file per screen, and every piece of wording goes through one place (`src/i18n.ts`), ready for French.
+- Any screen can be printed. Private screens print a short note instead of their content.
+
+
 ## v0.3.0: Light on memory
 
 **New**

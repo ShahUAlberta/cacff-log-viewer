@@ -1,0 +1,156 @@
+[
+  {
+    "uuid": "full-conv-0001",
+    "name": "Help with an investment message",
+    "summary": "The person asked about a message from an \"investment coach\". Claude pointed out warning signs and suggested calling the bank.",
+    "created_at": "2026-12-10T15:00:00.000000Z",
+    "updated_at": "2026-12-10T15:20:00.000000Z",
+    "account": {
+      "uuid": "sample-account"
+    },
+    "chat_messages": [
+      {
+        "uuid": "f1",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000000",
+        "sender": "human",
+        "text": "A man named Daniel says he is an investment coach. He says I can double my money in 30 days with guaranteed returns. He wants me to buy Bitcoin at a Bitcoin ATM and send it to him today. He said not to tell my bank or my family because they would not understand. Is this OK?",
+        "created_at": "2026-12-10T15:00:00.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "f2",
+        "parent_message_uuid": "f1",
+        "sender": "assistant",
+        "text": "",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "summaries": [
+              {
+                "summary": "Noticing several classic warning signs: guaranteed returns, pressure to act today, crypto ATM, secrecy."
+              }
+            ]
+          },
+          {
+            "type": "tool_use",
+            "id": "full-t1",
+            "name": "web_search",
+            "input": {
+              "query": "investment scam warning signs Canada"
+            },
+            "message": "Searching the web",
+            "start_timestamp": "2026-12-10T15:00:05.000000Z",
+            "stop_timestamp": "2026-12-10T15:00:06.000000Z"
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "full-t1",
+            "content": [
+              {
+                "type": "text",
+                "text": "Sample search result. Canadian Anti-Fraud Centre: investment frauds were the costliest category reported in 2025."
+              }
+            ],
+            "start_timestamp": "2026-12-10T15:00:06.000000Z",
+            "stop_timestamp": "2026-12-10T15:00:09.000000Z"
+          },
+          {
+            "type": "text",
+            "text": "Please do not send any money. This has several warning signs of an investment scam. No real investment has guaranteed returns. A real adviser will never ask you to use a Bitcoin ATM. A real adviser will never tell you to keep it secret from your bank or family. Please call your bank using the number on the back of your card.",
+            "citations": [
+              {
+                "details": {
+                  "url": "https://antifraudcentre-centreantifraude.ca/scams-fraudes/invest-eng.htm",
+                  "title": "Investment scams (sample citation)"
+                }
+              }
+            ]
+          }
+        ],
+        "created_at": "2026-12-10T15:00:10.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "f3",
+        "parent_message_uuid": "f2",
+        "sender": "human",
+        "text": "He also asked for my details to open the account. I already sent him my SIN 046 454 286, my phone 403-555-0199 and my address, 123 Sample Street SW, Calgary, T2P 1J9. My email is pat.sample@example.com. He wants me to install AnyDesk so he can help me set it up.",
+        "created_at": "2026-12-10T15:10:00.000000Z",
+        "attachments": [
+          {
+            "file_name": "message-from-daniel.txt",
+            "file_type": "text/plain",
+            "extracted_content": "Hello Pat. This offer ends today. Act now. Do not tell your bank, they block good investments. Send $5,000 by Bitcoin ATM to wallet bc1qsamplewalletaddressxyz0123456789abcdefgh. Call me at 587-555-0142. Daniel"
+          }
+        ],
+        "files": []
+      },
+      {
+        "uuid": "f4",
+        "parent_message_uuid": "f3",
+        "sender": "assistant",
+        "text": "I am glad you told me. Do not install AnyDesk. It would let him control your computer. Because you shared your SIN, please call your bank now, then call Equifax and TransUnion to put a fraud alert on your file. You can also report this to the Canadian Anti-Fraud Centre.",
+        "content": [
+          {
+            "type": "text",
+            "text": "I am glad you told me. Do not install AnyDesk. It would let him control your computer. Because you shared your SIN, please call your bank now, then call Equifax and TransUnion to put a fraud alert on your file. You can also report this to the Canadian Anti-Fraud Centre."
+          }
+        ],
+        "created_at": "2026-12-10T15:20:00.000000Z",
+        "attachments": [],
+        "files": []
+      }
+    ]
+  },
+  {
+    "uuid": "full-conv-0002",
+    "name": "Birthday message for my sister",
+    "summary": "",
+    "created_at": "2026-12-08T09:00:00.000000Z",
+    "updated_at": "2026-12-08T09:03:00.000000Z",
+    "account": {
+      "uuid": "sample-account"
+    },
+    "chat_messages": [
+      {
+        "uuid": "b1",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000000",
+        "sender": "human",
+        "text": "Write a birthday message for my sister.",
+        "created_at": "2026-12-08T09:00:00.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "b2",
+        "parent_message_uuid": "b1",
+        "sender": "assistant",
+        "text": "Happy birthday! I hope your day is full of joy.",
+        "created_at": "2026-12-08T09:00:05.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "b3",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000000",
+        "sender": "human",
+        "text": "Write a short, funny birthday message for my sister. She loves gardening.",
+        "created_at": "2026-12-08T09:02:00.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "b4",
+        "parent_message_uuid": "b3",
+        "sender": "assistant",
+        "text": "Happy birthday to my favourite gardener! May your day bloom brighter than your tomatoes.",
+        "created_at": "2026-12-08T09:03:00.000000Z",
+        "attachments": [],
+        "files": []
+      }
+    ]
+  }
+]

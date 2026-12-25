@@ -8,6 +8,8 @@ export interface Stats {
   assistantMessages: number;
   toolCalls: number;
   tools: { name: string; count: number }[];
+  /** Connected apps Claude used, such as Gmail. */
+  apps: { name: string; count: number }[];
   perDay: { day: string; count: number }[];
   tokens: { input: number; output: number; cacheRead: number; cacheWrite: number };
   hasTokens: boolean;
@@ -27,6 +29,7 @@ export function computeStats(list: Conversation[], from?: string, to?: string): 
   const days = new Map<string, number>();
   const tools = new Map<string, number>();
   const models = new Map<string, number>();
+  const apps = new Map<string, number>();
   const s: Stats = {
     conversations: 0,
     messages: 0,
@@ -34,6 +37,7 @@ export function computeStats(list: Conversation[], from?: string, to?: string): 
     assistantMessages: 0,
     toolCalls: 0,
     tools: [],
+    apps: [],
     perDay: [],
     tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     hasTokens: false,
@@ -45,8 +49,11 @@ export function computeStats(list: Conversation[], from?: string, to?: string): 
     s.conversations++;
     s.emptyReplies += c.emptyMessages ?? 0;
     for (const m of c.messages) {
+      // An earlier version of an edited message is not counted.
+      if (m.earlier) continue;
       if ((from || to) && m.timestamp && !inDateRange(m.timestamp, from, to)) continue;
       const toolUses = m.blocks.filter((b) => b.kind === 'tool_use');
+      for (const b of toolUses) if (b.appName) apps.set(b.appName, (apps.get(b.appName) ?? 0) + 1);
       for (const b of toolUses) tools.set(b.toolName ?? 'unknown tool', (tools.get(b.toolName ?? 'unknown tool') ?? 0) + 1);
       s.toolCalls += toolUses.length;
       if (m.usage) {
@@ -69,6 +76,7 @@ export function computeStats(list: Conversation[], from?: string, to?: string): 
   }
   s.tools = sortedCounts(tools);
   s.models = sortedCounts(models);
+  s.apps = sortedCounts(apps);
   s.perDay = [...days.entries()].map(([day, count]) => ({ day, count })).sort((a, b) => a.day.localeCompare(b.day));
   s.firstDay = s.perDay[0]?.day;
   s.lastDay = s.perDay[s.perDay.length - 1]?.day;

@@ -1,4 +1,5 @@
-import type { Block, Conversation, Message } from '../types';
+import type { Block, Conversation, Message, WebSource } from '../types';
+import { toolTarget } from './target';
 
 /** Longest text kept for a single block. Bigger blocks are cut to keep the page fast. */
 export const MAX_BLOCK_CHARS = 200_000;
@@ -93,7 +94,11 @@ export function normalizeContent(content: unknown, toolCap = TOOL_RESULT_CHARS):
     switch (type) {
       case 'text': {
         const t = str(part.text) ?? '';
-        if (t.trim()) blocks.push({ kind: 'text', text: clip(t) });
+        if (!t.trim()) break;
+        const block: Block = { kind: 'text', text: clip(t) };
+        const sources = webSources(part.citations);
+        if (sources.length) block.sources = sources;
+        blocks.push(block);
         break;
       }
       case 'thinking': {
@@ -179,7 +184,36 @@ function withToolDetails(block: Block, toolUseId: string | undefined, part: Reco
   if (app) block.appName = app;
   const status = str(part.message)?.trim();
   if (status) block.statusText = status.length > 300 ? status.slice(0, 297) + '...' : status;
+  const ms = Date.parse(str(part.stop_timestamp) ?? '') - Date.parse(str(part.start_timestamp) ?? '');
+  if (Number.isFinite(ms) && ms >= 0) block.durationMs = ms;
+  if (block.kind === 'tool_use') {
+    const target = toolTarget(block.toolName, part.input, block.appName);
+    if (target) block.target = target;
+  }
   return block;
+}
+
+/** The web pages a reply cites, without repeats. Only http and https addresses are kept. */
+function webSources(citations: unknown): WebSource[] {
+  if (!Array.isArray(citations)) return [];
+  const seen = new Set<string>();
+  const out: WebSource[] = [];
+  for (const c of citations) {
+    if (!isObject(c)) continue;
+    const details = isObject(c.details) ? c.details : c;
+    const url = str(details.url) ?? str(c.url);
+    if (!url || !/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    const title = (str(details.title) ?? str(c.title))?.trim();
+    out.push(title ? { url: url.slice(0, 500), title: title.slice(0, 200) } : { url: url.slice(0, 500) });
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+/** Shortens long text for a block the same way everywhere. */
+export function clipText(text: string): string {
+  return clip(text);
 }
 
 /**

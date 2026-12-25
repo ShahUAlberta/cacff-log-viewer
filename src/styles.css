@@ -283,6 +283,32 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .site-footer { border-top: 2px solid var(--border); padding: 1rem 1.25rem; color: var(--muted); font-size: 0.9rem; background: var(--surface); }
 .site-footer p { margin: 0; max-width: none; }
 
+/* ---------- Your export ---------- */
+.card-grid { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+.card { border: 2px solid var(--surface-2); border-radius: var(--radius); padding: 0.75rem 1rem 1rem; background: var(--surface); display: flex; flex-direction: column; gap: 0.25rem; }
+.card h2 { font-size: 1.15rem; margin: 0.25rem 0; }
+.card p { margin: 0.15rem 0; }
+.card .btn { margin-top: auto; align-self: flex-start; }
+.card-flag { border-color: var(--warn-border); }
+.card-note { font-weight: 700; }
+.record { border: 2px solid var(--surface-2); border-radius: var(--radius); padding: 0.5rem 1rem 0.75rem; margin: 1rem 0; }
+.record h3 { margin: 0.4rem 0; }
+.plain-list { margin: 0.25rem 0; padding-left: 1.25rem; }
+.plain-list li { margin: 0.3rem 0; }
+.private-note { border-style: dashed; }
+.run-failed { color: var(--danger); font-weight: 700; }
+.row-flag td { background: var(--warn-bg); font-weight: 600; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; }
+.table-wrap:focus-visible, .chart-wrap:focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
+.tag-beta { border-style: dashed; }
+.msg-earlier { opacity: 0.85; border-style: dashed; }
+.sources { margin: 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
+.source-title { font-weight: 600; }
+.source-url { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+.field-hint { color: var(--muted); font-size: 0.9rem; margin: 0.5rem 0 0.25rem; }
+select { font: inherit; padding: 0.4rem 0.5rem; min-height: 44px; border: 2px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); max-width: 100%; }
+.print-only { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
@@ -294,9 +320,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Printing: show only the open conversation. */
 @media print {
+  .print-only { display: block !important; }
+  .private-screen { display: none !important; }
   html, html[data-size] { font-size: 12pt; }
   body { background: #fff; color: #000; }
-  .site-header, .privacy-bar, .skip-link, .site-footer, .conv-sidebar, .view:not(#view-conversations),
+  .site-header, .privacy-bar, .skip-link, .site-footer, .conv-sidebar,
   .chat-actions, .export-options, .no-print, #conv-title { display: none !important; }
   main { padding: 0; max-width: none; }
   .conv-layout { display: block; }

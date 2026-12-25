@@ -12,6 +12,7 @@
 import { Unzip, UnzipInflate, type UnzipFile } from 'fflate';
 import { MAX_ITEM_BYTES, MAX_JSON_DEPTH, MAX_UNZIPPED_BYTES, MAX_ZIP_FILES, MAX_ZIP_RATIO, ZIP_RATIO_MIN_BYTES, jsonTooDeep } from '../limits';
 import type { ParseOptions, ParseResult, PartKind } from '../types';
+import { emptyRecords, mergeRecords } from '../records';
 import { ClaudeAiParser, parseClaudeAiData } from './claudeAi';
 import { ClaudeCodeParser } from './claudeCode';
 import { isObject, sortConversations } from './content';
@@ -38,7 +39,13 @@ export function mergeResults(results: ParseResult[]): ParseResult {
   const seen = new Set<string>();
   const parts = new Map<PartKind, number>();
   let duplicates = 0;
+  let records = emptyRecords();
+  let hasRecords = false;
   for (const r of results) {
+    if (r.records) {
+      records = mergeRecords(records, r.records);
+      hasRecords = true;
+    }
     for (const c of r.conversations) {
       // The same conversation may be opened twice. Keep only the first copy.
       if (seen.has(c.id)) {
@@ -65,6 +72,7 @@ export function mergeResults(results: ParseResult[]): ParseResult {
     parts.set('claude-code', Math.min(parts.get('claude-code')!, cc));
   }
   out.parts = [...parts.entries()].map(([kind, count]) => ({ kind, count }));
+  if (hasRecords) out.records = records;
   sortConversations(out.conversations);
   return out;
 }
