@@ -5,26 +5,27 @@
  * look different from what is really stored, for example to hide an instruction or to flip the order of letters.
  * The viewer shows them as small marked boxes instead of leaving them invisible.
  */
+import { k } from './i18n';
 
 const NAMES: Record<number, string> = {
-  0x200b: 'zero-width space',
-  0x200c: 'zero-width non-joiner',
-  0x200d: 'zero-width joiner',
-  0x200e: 'left-to-right mark',
-  0x200f: 'right-to-left mark',
-  0x202a: 'left-to-right embedding',
-  0x202b: 'right-to-left embedding',
-  0x202c: 'pop direction',
-  0x202d: 'left-to-right override',
-  0x202e: 'right-to-left override',
-  0x2060: 'word joiner',
-  0x2066: 'left-to-right isolate',
-  0x2067: 'right-to-left isolate',
-  0x2068: 'first-strong isolate',
-  0x2069: 'pop isolate',
-  0xfeff: 'zero-width no-break space',
-  0x001b: 'escape (terminal control code)',
-  0x00ad: 'soft hyphen',
+  0x200b: k('zero-width space'),
+  0x200c: k('zero-width non-joiner'),
+  0x200d: k('zero-width joiner'),
+  0x200e: k('left-to-right mark'),
+  0x200f: k('right-to-left mark'),
+  0x202a: k('left-to-right embedding'),
+  0x202b: k('right-to-left embedding'),
+  0x202c: k('pop direction'),
+  0x202d: k('left-to-right override'),
+  0x202e: k('right-to-left override'),
+  0x2060: k('word joiner'),
+  0x2066: k('left-to-right isolate'),
+  0x2067: k('right-to-left isolate'),
+  0x2068: k('first-strong isolate'),
+  0x2069: k('pop isolate'),
+  0xfeff: k('zero-width no-break space'),
+  0x001b: k('escape (terminal control code)'),
+  0x00ad: k('soft hyphen'),
 };
 
 // Control codes (except tab, new line and return), direction controls, zero-width characters and invisible tag characters.
@@ -60,7 +61,7 @@ export function findHidden(text: string): Hidden[] {
     // A byte-order mark at the very start of text is harmless.
     if (cp === 0xfeff && m.index === 0) continue;
     const code = `U+${cp.toString(16).toUpperCase().padStart(4, '0')}`;
-    const name = NAMES[cp] ?? (cp >= 0xe0000 ? 'invisible tag character' : 'control character');
+    const name = NAMES[cp] ?? (cp >= 0xe0000 ? k('invisible tag character') : k('control character'));
     out.push({ index: m.index, length: m[0].length, code, name });
   }
   return out;

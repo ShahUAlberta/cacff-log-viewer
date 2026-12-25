@@ -1,12 +1,15 @@
 import './trusted';
 import './styles.css';
-import { setLang, t } from './i18n';
+import './locales/fr';
+import { setLang, t, type Lang } from './i18n';
 import { backend, filters, nav, prefs, savePrefs, state, type Size, type Theme, type View } from './ui/app';
-import { chooseSource, initConversations, refreshFacets, renderConversations, resetConversations } from './ui/conversations';
+import { chooseSource, initConversations, openConversation, refreshFacets, renderConversations, resetConversations } from './ui/conversations';
 import { $ } from './ui/dom';
+import { stopReading } from './ui/safety';
 import { renderExport, resetExport } from './ui/exportView';
 import { initOpen } from './ui/open';
 import { renderSummary } from './ui/summary';
+import { translatePage } from './ui/translate';
 
 /* ---------- Display settings ---------- */
 
@@ -32,6 +35,28 @@ document.querySelectorAll<HTMLButtonElement>('button[data-theme]').forEach((b) =
   }),
 );
 
+/* ---------- Language ---------- */
+
+function applyLanguage(focus = false) {
+  setLang(prefs.lang);
+  // The worker writes some wording too, such as warnings about a file. It follows the same language.
+  void backend.setLanguage(prefs.lang).catch(() => {});
+  document.querySelectorAll<HTMLButtonElement>('button[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === prefs.lang)));
+  translatePage();
+  // The result of the last file opened was written in the old language. It is cleared, and the files stay open.
+  $('load-result').hidden = true;
+  setView(state.view, focus);
+}
+
+document.querySelectorAll<HTMLButtonElement>('button[data-lang]').forEach((b) =>
+  b.addEventListener('click', () => {
+    prefs.lang = b.dataset.lang as Lang;
+    savePrefs();
+    applyLanguage();
+    b.focus();
+  }),
+);
+
 /* ---------- Screens ---------- */
 
 const VIEWS: View[] = ['open', 'conversations', 'export', 'summary', 'help'];
@@ -48,6 +73,7 @@ function renderView(view: View) {
 
 function setView(view: View, focus = true) {
   state.view = view;
+  stopReading();
   for (const v of VIEWS) $(`view-${v}`).hidden = v !== view;
   document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => {
     if (b.dataset.view === view) b.setAttribute('aria-current', 'page');
@@ -66,6 +92,10 @@ nav.showSource = (source) => {
   chooseSource(source);
   setView('conversations');
 };
+nav.openConversation = (id) => {
+  setView('conversations', false);
+  void openConversation(id);
+};
 
 document.querySelectorAll<HTMLButtonElement>('.nav-btn').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view as View)));
 document.addEventListener('click', (e) => {
@@ -76,7 +106,6 @@ document.addEventListener('click', (e) => {
 /* ---------- Start ---------- */
 
 setLang(prefs.lang);
-void backend.setLanguage(prefs.lang).catch(() => {});
 applyDisplay();
 initConversations();
 initOpen(() => {
@@ -87,4 +116,4 @@ initOpen(() => {
     filters.source = filters.app = filters.tool = undefined;
   }
 });
-setView('open', false);
+applyLanguage();

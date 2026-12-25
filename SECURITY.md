@@ -42,3 +42,14 @@ We will reply within 7 days. We will tell you when the problem is fixed, and we 
 - A build that loads code or styles from another website.
 - Any way for memory notes, sign-in history or shared-item details to appear in search results, the Summary, a saved file or a printout.
 - Any way for a detail the person chose to hide to appear in a saved or printed copy.
+
+## Features that could look like they need the internet
+
+Two features use abilities built into the browser. Both are kept inside the promise.
+
+- **Read aloud** uses only voices the browser marks as local to the device. Some browsers offer voices that send text to a server. The tool never uses those. If there is no local voice, read aloud is turned off.
+- **On-device AI summary** (advanced tools, off by default) uses the browser's own built-in model, and only if the browser says it is already available. The tool never starts a model download. The page still cannot make any network request of its own.
+
+A summary made by AI can be wrong, and text inside a conversation can try to mislead it. So the summary is always marked, and it never changes or replaces the list of things to look at, which comes from fixed rules.
+
+If you find a way for either feature to send text off the device, please report it as a security problem.

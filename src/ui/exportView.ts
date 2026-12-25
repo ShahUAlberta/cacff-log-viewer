@@ -1,6 +1,8 @@
 import { scheduleInWords } from '../cron';
-import { fmt, formatDate, formatDateTime, plural, t } from '../i18n';
+import { fmt, formatDate, formatDateTime, labelled, plural, t } from '../i18n';
 import { isPublic } from '../store';
+import { signTitle } from '../report';
+import type { SignsInfo } from '../store';
 import type { Overview, Source } from '../types';
 import { backend, nav, showBackendError, state } from './app';
 import { $, announce, button, downloadText, el, safeFileName, table } from './dom';
@@ -11,7 +13,7 @@ import { $, announce, button, downloadText, el, safeFileName, table } from './do
  * They are never searched, never counted in the Summary, and never printed.
  */
 
-type Sub = 'overview' | 'projects' | 'tasks' | 'memory' | 'shared' | 'signins';
+type Sub = 'overview' | 'signs' | 'projects' | 'tasks' | 'memory' | 'shared' | 'signins';
 let sub: Sub = 'overview';
 
 function longText(text: string): HTMLElement {
@@ -28,7 +30,7 @@ function card(title: string, lines: string[], action?: { label: string; run: () 
   if (action) {
     const b = button(action.label, action.run, 'btn');
     // Several cards have a similar button. The full name says which card it belongs to.
-    b.setAttribute('aria-label', `${action.label}: ${title}`);
+    b.setAttribute('aria-label', labelled(action.label, title));
     c.append(b);
   }
   return c;
@@ -51,8 +53,18 @@ function show(next: Sub): void {
 
 /* ---------- Overview ---------- */
 
-function overviewCards(o: Overview): HTMLElement {
+function overviewCards(o: Overview, withSigns: SignsInfo[]): HTMLElement {
   const cards: HTMLElement[] = [];
+  if (withSigns.length) {
+    cards.push(
+      card(
+        t('Things to look at'),
+        [t('Conversations with warning signs, such as requests for secrecy or payment by gift card.'), plural(withSigns.length, 'conversation', 'conversations')],
+        { label: t('See things to look at'), run: () => show('signs') },
+        t('The tool cannot tell if anything is wrong. It shows what it found.'),
+      ),
+    );
+  }
   const count = (source: Source) => o.conversations.find((c) => c.source === source)?.count ?? 0;
   const conv = (source: Source, title: string, what: string) => {
     const n = count(source);
@@ -99,6 +111,32 @@ function overviewCards(o: Overview): HTMLElement {
   }
   if (o.feedback) cards.push(card(t('Feedback you sent'), [t('Your export includes feedback you sent to Anthropic. This viewer does not show it yet.')]));
   return el('ul', { class: 'card-grid' }, ...cards);
+}
+
+/* ---------- Things to look at ---------- */
+
+function signsScreen(list: SignsInfo[]): Node[] {
+  const nodes: Node[] = [
+    ...header(t('Things to look at')),
+    el('p', { text: t('These conversations have warning signs. The ones with several different signs come first.') }),
+    el('p', { text: t('A sign does not mean something is wrong. It also shows up when you simply ask Claude about a scam. Open a conversation to see the exact lines and what you can do.') }),
+  ];
+  const items = list.map((c) =>
+    el(
+      'li',
+      { class: 'record' },
+      el('h3', { text: c.title }),
+      c.updatedAt ? el('p', { class: 'msg-note', text: formatDate(c.updatedAt) }) : null,
+      el('ul', { class: 'plain-list' }, ...c.signs.map((id) => el('li', { text: signTitle(id) }))),
+      (() => {
+        const b = button(t('Open this conversation'), () => nav.openConversation(c.id), 'btn');
+        b.setAttribute('aria-label', labelled(t('Open this conversation'), c.title));
+        return b;
+      })(),
+    ),
+  );
+  nodes.push(el('ul', { class: 'record-list' }, ...items));
+  return nodes;
 }
 
 /* ---------- Projects ---------- */
@@ -286,6 +324,7 @@ export async function renderExport(focus = false): Promise<void> {
   let nodes: Node[];
   try {
     const o = await backend.overview();
+    const withSigns = state.index.length ? await backend.signsOverview() : [];
     const hasAnything = state.index.length > 0 || o.projects + o.routines + o.memoryFiles + o.sharedItems + o.signIns + o.feedback > 0 || o.hasMemorySummary;
     $('no-data-export').hidden = hasAnything;
     if (!hasAnything) {
@@ -294,8 +333,12 @@ export async function renderExport(focus = false): Promise<void> {
       return;
     }
     // If the part being shown is no longer open, go back to the overview.
+    if (sub === 'signs' && withSigns.length === 0) sub = 'overview';
     if ((sub === 'projects' && !o.projects) || (sub === 'tasks' && !o.routines) || (sub === 'memory' && !o.memoryFiles && !o.hasMemorySummary) || (sub === 'shared' && !o.sharedItems) || (sub === 'signins' && !o.signIns)) sub = 'overview';
     switch (sub) {
+      case 'signs':
+        nodes = signsScreen(withSigns);
+        break;
       case 'projects':
         nodes = await projectsScreen();
         break;
@@ -312,7 +355,7 @@ export async function renderExport(focus = false): Promise<void> {
         nodes = await signInsScreen();
         break;
       default:
-        nodes = [el('p', { class: 'lead', text: t('This is everything the viewer found in the files you opened. Choose a part to look at it.') }), overviewCards(o)];
+        nodes = [el('p', { class: 'lead', text: t('This is everything the viewer found in the files you opened. Choose a part to look at it.') }), overviewCards(o, withSigns)];
     }
   } catch (err) {
     showBackendError(err);

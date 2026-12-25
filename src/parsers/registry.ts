@@ -1,4 +1,6 @@
+import { t } from '../i18n';
 import type { ParseOptions, ParseResult, PartKind } from '../types';
+import { isChatGptConversation, parseChatGptData } from './chatgpt';
 import { parseClaudeAiData } from './claudeAi';
 import { isObject } from './content';
 import { isProject, listOf, parseAccount, parseCloud, parseDesignChat, parseMemories, parseProjects, parseSharedItems } from './parts';
@@ -26,7 +28,7 @@ const manifest: JsonReader = {
     const n = isObject(v) && Array.isArray(v.data_files) ? v.data_files.length : 0;
     // The download links are private. They are never shown or kept.
     return result(fileName, 'manifest', n, [
-      `${fileName} is the list of your downloads, not your conversations. Open the zip files you downloaded instead. The download links stop working after 24 hours.`,
+      t('{name} is the list of your downloads, not your conversations. Open the zip files you downloaded instead. The download links stop working after 24 hours.', { name: fileName }),
     ]);
   },
 };
@@ -91,7 +93,31 @@ const feedback: JsonReader = {
   parse: (v, fileName) => result(fileName, 'feedback', Array.isArray(v) ? v.length : 0),
 };
 
-export const jsonReaders: JsonReader[] = [manifest, conversations, cloudSessions, designChats, projects, memories, sharedItems, account, feedback];
+/** ChatGPT exports (beta). */
+const chatgpt: JsonReader = {
+  id: 'chatgpt',
+  detect: (v) => (Array.isArray(v) && v.some(isChatGptConversation) ? 1 : 0),
+  parse: (v, fileName, options) => parseChatGptData(v, fileName, options),
+};
+
+/** ChatGPT's user.json holds an email address and phone number. Recognised, and nothing is kept. */
+const chatgptAccount: JsonReader = {
+  id: 'account',
+  detect: (v) => (isObject(v) && 'email' in v && ('chatgpt_plus_user' in v || 'phone_number' in v) ? 0.9 : 0),
+  parse: (_v, fileName) => result(fileName, 'account', 0),
+};
+
+/** ChatGPT's list of chats shared by link. Only the title is kept. */
+const chatgptShared: JsonReader = {
+  id: 'shared-items',
+  detect: (v) => (listOf(v).some((x) => 'conversation_id' in x && 'is_anonymous' in x) ? 0.9 : 0),
+  parse: (v, fileName) => {
+    const sharedItems = listOf(v).map((x, i) => ({ id: `gpt-share:${typeof x.id === 'string' ? x.id : i}`, title: (typeof x.title === 'string' && x.title.trim()) || t('Untitled'), kind: 'chat', type: 'chatgpt_share', visibility: 'shared link', views: 0, publicViews: 0, viewers: 0 }));
+    return { ...result(fileName, 'shared-items', sharedItems.length), records: { sharedItems } };
+  },
+};
+
+export const jsonReaders: JsonReader[] = [chatgpt, chatgptAccount, chatgptShared, manifest, conversations, cloudSessions, designChats, projects, memories, sharedItems, account, feedback];
 
 /** Picks the reader that is most sure about this file, or none. */
 export function findReader(value: unknown, fileName: string): JsonReader | undefined {

@@ -31,7 +31,8 @@ jobs:
       - run: npm test
       - name: Check memory use on a large fake export
         run: npm run test:memory
-      - run: npm run build
+      - name: Build twice and check that both builds are identical
+        run: npm run test:repro
       - name: Show the SHA-256 hash of the offline copy
         run: sha256sum dist/cacff-log-viewer.html dist/verify.html
       - name: Keep the offline single-file copy
@@ -45,10 +46,34 @@ jobs:
         with:
           path: dist
 
+  browser:
+    name: Check in a real browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      # The browser tools are not dependencies of the app. They are installed apart from it, at exact versions,
+      # and only for this job. This job has no secrets and cannot deploy.
+      - name: Install the browser check tools
+        run: npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund --save-exact playwright-core@1.63.0 axe-core@4.14.1
+      - name: Open every screen in Chrome, in English and French, and scan for accessibility problems
+        run: |
+          export TOOLS_FROM="$RUNNER_TEMP/tools"
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium-browser || command -v chromium)"
+          "$CHROME_PATH" --version
+          npm run test:browser
+
   deploy:
     name: Deploy to GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, browser]
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -89,6 +89,8 @@ export const nav = {
   go: (_view: View, _focus = true): void => {},
   /** Shows the Conversations screen with only one source listed. */
   showSource: (_source: Source | undefined): void => {},
+  /** Shows the Conversations screen with one conversation open. */
+  openConversation: (_id: string): void => {},
 };
 
 export const sourceLabel = (source: Source): string => sourceName(source);
