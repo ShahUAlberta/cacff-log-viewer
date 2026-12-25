@@ -19,6 +19,27 @@ export interface Block {
   isSummary?: boolean;
   /** Characters left out of `text` to save memory. The full text can be read again from the file. */
   cut?: number;
+  /** Web pages a reply cites. Shown as plain text, never as links. */
+  sources?: WebSource[];
+  /** The text inside an attached file, when the export has it. */
+  detail?: string;
+  /** How long a tool step took, in milliseconds. */
+  durationMs?: number;
+  /** What a tool call acted on: a file, a command, a web address and so on. */
+  target?: Target;
+}
+
+export interface WebSource {
+  url: string;
+  title?: string;
+}
+
+export type TargetAction = 'read' | 'write' | 'edit' | 'delete' | 'run' | 'fetch' | 'search' | 'app' | 'agent' | 'other';
+
+export interface Target {
+  action: TargetAction;
+  /** The file path, command, web address or search words. */
+  value: string;
 }
 
 export type Role = 'user' | 'assistant' | 'system';
@@ -38,9 +59,13 @@ export interface Message {
   blocks: Block[];
   model?: string;
   usage?: Usage;
+  /** True for an earlier version of a message that was later edited or retried. */
+  earlier?: boolean;
+  /** Who wrote it, when it is not simply the person or Claude: for example an agent in a shared space. */
+  author?: string;
 }
 
-export type Source = 'claude-code' | 'claude-ai';
+export type Source = 'claude-code' | 'claude-ai' | 'claude-cloud' | 'claude-design' | 'chatgpt';
 
 export interface Conversation {
   id: string;
@@ -57,6 +82,118 @@ export interface Conversation {
   summary?: string;
   /** Replies that were stopped or empty, and so are not shown. */
   emptyMessages?: number;
+  /** Cloud Claude Code: the session id, used to find the scheduled task that started it. */
+  cloudSessionId?: string;
+  /** Cloud Claude Code: name of the scheduled task that started this session. */
+  routineName?: string;
+  /** Cloud Claude Code: how the run ended, for example "succeeded" or "failed". */
+  runStatus?: string;
+  /** True when this reader is new and the format may change. */
+  beta?: boolean;
+}
+
+/* ---------- Other parts of an export. They never mix with conversations. ---------- */
+
+export interface ProjectDoc {
+  id: string;
+  filename: string;
+  content: string;
+  createdAt?: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description?: string;
+  /** The project's custom instructions. */
+  instructions?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  docs: ProjectDoc[];
+}
+
+/** A scheduled task that runs Claude in the cloud on its own. */
+export interface Routine {
+  id: string;
+  name: string;
+  prompt?: string;
+  cron?: string;
+  runOnceAt?: string;
+  enabled: boolean;
+}
+
+export interface RoutineRun {
+  routineId: string;
+  sessionId?: string;
+  scheduledFor?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  status?: string;
+}
+
+export interface MemoryFile {
+  path: string;
+  content: string;
+  updatedAt?: string;
+}
+
+/** What Claude remembers about the person. The most private part of an export. */
+export interface Memories {
+  summary?: string;
+  files: MemoryFile[];
+  projects: { projectId: string; content: string }[];
+}
+
+/** A page or artifact the person made. Links are never kept. */
+export interface SharedItem {
+  id: string;
+  title: string;
+  kind?: string;
+  type?: string;
+  visibility?: string;
+  views: number;
+  publicViews: number;
+  viewers: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface SignIn {
+  timestamp?: string;
+  method?: string;
+  country?: string;
+  region?: string;
+  city?: string;
+  browser?: string;
+  os?: string;
+  device?: string;
+  /** Shown only behind "Show technical details". Never saved or printed. */
+  ip?: string;
+}
+
+export interface Records {
+  projects: Project[];
+  routines: Routine[];
+  routineRuns: RoutineRun[];
+  memories: Memories | null;
+  sharedItems: SharedItem[];
+  signIns: SignIn[];
+}
+
+/** Counts for the "Your export" screen. No content. */
+export interface Overview {
+  conversations: { source: Source; count: number }[];
+  projects: number;
+  projectDocs: number;
+  routines: number;
+  failedRuns: number;
+  memoryFiles: number;
+  hasMemorySummary: boolean;
+  sharedItems: number;
+  publicItems: number;
+  signIns: number;
+  flaggedSignIns: number;
+  feedback: number;
 }
 
 /** The light details of a conversation that the page keeps for its list. */
@@ -68,6 +205,7 @@ export interface ConversationInfo {
   updatedAt?: string;
   startedAt?: string;
   messageCount: number;
+  beta?: boolean;
 }
 
 /** A conversation that matches the current search and dates. */
@@ -137,6 +275,8 @@ export interface ParseResult {
   parts?: PartFound[];
   /** Files inside a zip that no reader recognised. */
   unknownFiles?: number;
+  /** Other parts of the export: projects, scheduled tasks, memory and so on. */
+  records?: Partial<Records>;
 }
 
 export type ProgressFn = (fraction: number, label: string) => void;

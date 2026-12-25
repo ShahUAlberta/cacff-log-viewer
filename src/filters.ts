@@ -8,7 +8,14 @@ export interface TypeFilter {
   system: boolean;
 }
 
-export interface Filters {
+export interface SearchOptions {
+  /** Match whole words only. */
+  wholeWord?: boolean;
+  /** Treat capital and small letters as different. */
+  matchCase?: boolean;
+}
+
+export interface Filters extends SearchOptions {
   query: string;
   /** Inclusive start date as YYYY-MM-DD, in local time. */
   from?: string;
@@ -48,6 +55,11 @@ export function blockVisible(m: Message, b: Block, t: TypeFilter): boolean {
   return t.assistant;
 }
 
+/** Messages that count: an earlier version of an edited message does not. */
+export function finalMessages(c: Conversation): Message[] {
+  return c.messages.some((m) => m.earlier) ? c.messages.filter((m) => !m.earlier) : c.messages;
+}
+
 export function visibleBlocks(m: Message, f: Filters): Block[] {
   if ((f.from || f.to) && m.timestamp && !inDateRange(m.timestamp, f.from, f.to)) return [];
   return m.blocks.filter((b) => blockVisible(m, b, f.types));
@@ -65,20 +77,36 @@ export function normalizeQuery(q: string): string {
 }
 
 /**
- * Counts how often the search words appear in a piece of text, ignoring upper and lower case.
+ * Finds every place the search words appear in a piece of text.
  * It searches the text as it is, so no second lower-case copy of every conversation is kept in memory.
+ * Returns [start, length] pairs.
  */
-export function makeMatcher(query: string): (text: string | undefined) => number {
-  const q = normalizeQuery(query);
-  if (!q) return () => 0;
-  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+export function makeFinder(query: string, options: SearchOptions = {}): (text: string | undefined) => [number, number][] {
+  const q = options.matchCase ? query.trim() : normalizeQuery(query);
+  if (!q) return () => [];
+  let pattern = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // "Whole word" means no letter or digit right before or after the match.
+  if (options.wholeWord) pattern = `(?<![\\p{L}\\p{N}_])${pattern}(?![\\p{L}\\p{N}_])`;
+  const re = new RegExp(pattern, `g${options.matchCase ? '' : 'i'}${options.wholeWord ? 'u' : ''}`);
   return (text) => {
-    if (!text) return 0;
-    let n = 0;
+    if (!text) return [];
+    const out: [number, number][] = [];
     re.lastIndex = 0;
-    while (re.exec(text)) n++;
-    return n;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text))) {
+      out.push([m.index, m[0].length]);
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    return out;
   };
+}
+
+/** Counts how often the search words appear in a piece of text. */
+export function makeMatcher(query: string, options: SearchOptions = {}): (text: string | undefined) => number {
+  const q = options.matchCase ? query.trim() : normalizeQuery(query);
+  if (!q) return () => 0;
+  const find = makeFinder(query, options);
+  return (text) => (text ? find(text).length : 0);
 }
 
 /** Number of matches in a conversation: its title, summary, tool and app names, and every part of every message. */
@@ -89,7 +117,7 @@ export function conversationMatchCount(c: Conversation, count: (text: string | u
 }
 
 export function conversationMatches(c: Conversation, f: Filters): boolean {
-  if (normalizeQuery(f.query) && conversationMatchCount(c, makeMatcher(f.query)) === 0) return false;
+  if (normalizeQuery(f.query) && conversationMatchCount(c, makeMatcher(f.query, f)) === 0) return false;
   return conversationInRange(c, f.from, f.to);
 }
 

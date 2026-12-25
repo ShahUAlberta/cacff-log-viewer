@@ -1,5 +1,5 @@
 import type { Block, Conversation, Message, ParseOptions, ParseResult } from '../types';
-import { MAX_BLOCK_CHARS, firstSentence, firstUserText, isObject, linkToolResults, makeTitle, normalizeContent, str } from './content';
+import { MAX_BLOCK_CHARS, clipText, firstSentence, firstUserText, isObject, linkToolResults, makeTitle, normalizeContent, str } from './content';
 
 /**
  * Reads conversations from a claude.ai data export, one at a time.
@@ -43,6 +43,7 @@ export class ClaudeAiParser {
 
     const messages: Message[] = [];
     let emptyMessages = 0;
+    const active = finalPath(item.chat_messages);
     item.chat_messages.forEach((raw, i) => {
       if (!isObject(raw)) return;
       const sender = str(raw.sender);
@@ -55,7 +56,10 @@ export class ClaudeAiParser {
         for (const f of files) {
           if (!isObject(f)) continue;
           const name = str(f.file_name) ?? str(f.name) ?? 'file';
-          blocks.push({ kind: 'attachment', text: `[Attached file: ${name}]` });
+          const block: Block = { kind: 'attachment', text: `[Attached file: ${name}]` };
+          const inside = str(f.extracted_content);
+          if (inside && inside.trim()) block.detail = clipText(inside);
+          blocks.push(block);
         }
       }
       if (blocks.length === 0) {
@@ -63,12 +67,15 @@ export class ClaudeAiParser {
         emptyMessages++;
         return;
       }
-      messages.push({
+      const message: Message = {
         id: str(raw.uuid) ?? `${index}-${i}`,
         role,
         timestamp: str(raw.created_at) ?? str(raw.updated_at),
         blocks,
-      });
+      };
+      // A message that was later edited or retried is kept, but marked as an earlier version.
+      if (active && !active.has(message.id)) message.earlier = true;
+      messages.push(message);
     });
 
     linkToolResults(messages);
@@ -91,6 +98,37 @@ export class ClaudeAiParser {
     this.result.parts = [{ kind: 'conversations', count: this.result.conversations.length }];
     return this.result;
   }
+}
+
+/**
+ * Finds the final version of a chat.
+ * Each message names the message before it. When someone edits a message or asks Claude to try again,
+ * the chat branches. The final version is the path from the newest message back to the start.
+ * Returns undefined when the export has no such links, which means every message is shown.
+ */
+function finalPath(rawMessages: unknown[]): Set<string> | undefined {
+  const parentOf = new Map<string, string | undefined>();
+  let newest: { id: string; at: string } | undefined;
+  let linked = false;
+  for (const raw of rawMessages) {
+    if (!isObject(raw)) continue;
+    const id = str(raw.uuid);
+    if (!id) return undefined;
+    const parent = str(raw.parent_message_uuid);
+    if (parent) linked = true;
+    parentOf.set(id, parent);
+    const at = str(raw.created_at) ?? '';
+    // The newest message wins. With equal times, the later one in the file wins.
+    if (!newest || at >= newest.at) newest = { id, at };
+  }
+  if (!linked || !newest) return undefined;
+  const path = new Set<string>();
+  let cur: string | undefined = newest.id;
+  while (cur && parentOf.has(cur) && !path.has(cur)) {
+    path.add(cur);
+    cur = parentOf.get(cur);
+  }
+  return path;
 }
 
 /**

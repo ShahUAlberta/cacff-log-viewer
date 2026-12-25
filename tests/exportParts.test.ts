@@ -8,6 +8,7 @@ import { mergeResults, parseBytes, parseClaudeAiData, parseClaudeCodeText } from
 import { UNKNOWN_PART_NOTE, firstSentence } from '../src/parsers/content';
 import { findReader } from '../src/parsers/registry';
 import { computeStats } from '../src/stats';
+import type { Records } from '../src/types';
 import * as fx from './fixtures/exportParts';
 
 const json = (v: unknown) => strToU8(JSON.stringify(v));
@@ -73,7 +74,7 @@ describe('export part zips', () => {
     'light_metadata-000.zip': zipSync({ 'users.json': json(fx.users), 'login_history.json': json(fx.loginHistory) }),
     'projects-000.zip': zipSync({ 'a.json': json(fx.project), 'b.json': json({ ...fx.project, uuid: 'fake-project-2' }) }),
     'design_chats-000.zip': zipSync({ 'fake-design.json': json(fx.designChat) }),
-    'claude_code_cloud-000.zip': zipSync({ 'channel_session_transcripts.json': json(fx.cloudTranscripts), 'routines.json': json(fx.cloudRoutines) }),
+    'claude_code_cloud-000.zip': zipSync({ 'channel_session_transcripts.json': json(fx.cloudTranscripts), 'routines.json': json(fx.cloudRoutines), 'routine_runs.json': json(fx.cloudRuns), 'agents.json': json(fx.cloudAgents), 'team-space/messages.json': json(fx.cloudPosts) }),
     'frames-000.zip': zipSync({ 'frames.json': json(fx.frames) }),
     'feedback-000.zip': zipSync({ 'feedback.json': json([{ rating: 'good' }]) }),
   };
@@ -81,7 +82,7 @@ describe('export part zips', () => {
   const count = (kind: string) => all.parts?.find((p) => p.kind === kind)?.count;
 
   it('merges several conversation parts opened together', () => {
-    expect(all.conversations.map((c) => c.id).sort()).toEqual(['ai:fake-conv-a', 'ai:fake-conv-b']);
+    expect(all.conversations.filter((c) => c.source === 'claude-ai').map((c) => c.id).sort()).toEqual(['ai:fake-conv-a', 'ai:fake-conv-b']);
     expect(count('conversations')).toBe(2);
   });
 
@@ -96,11 +97,42 @@ describe('export part zips', () => {
     expect(all.warnings).toEqual([]);
   });
 
-  it('keeps nothing from the private parts', () => {
+  it('never keeps links, email addresses, names or account ids', () => {
     const text = JSON.stringify(all);
-    expect(text).not.toContain(fx.PRIVATE_MARK);
-    expect(text).not.toContain('192.0.2');
+    expect(text).not.toContain(fx.NEVER_MARK);
     expect(text).not.toContain('Sample Person');
+    expect(text).not.toContain('fake-account');
+    expect(text).not.toContain('555 0100');
+  });
+
+  it('keeps the other parts as records, apart from the conversations', () => {
+    const r = all.records as Records;
+    expect(r.projects.map((p) => p.name)).toEqual(['Garden plan', 'Garden plan']);
+    expect(r.projects[0].docs[0].filename).toBe('notes.md');
+    expect(r.memories!.files.map((f) => f.path)).toEqual(['/profile.md', '/topics/garden.md']);
+    expect(r.memories!.projects).toHaveLength(1);
+    expect(r.sharedItems.map((x) => x.title)).toEqual(['Budget', 'Flyer']);
+    expect(r.signIns).toHaveLength(3);
+    expect(r.routines[0]).toMatchObject({ id: 'fake-routine', name: 'Morning check', cron: '0 6 * * *', enabled: true });
+    expect(r.routineRuns).toHaveLength(2);
+    // Nothing private leaks into the conversations themselves.
+    expect(JSON.stringify(all.conversations.filter((c) => c.source === 'claude-ai'))).not.toContain(fx.PRIVATE_MARK);
+  });
+
+  it('reads cloud sessions, shared space posts and design chats as conversations', () => {
+    const cloud = all.conversations.find((c) => c.id === 'cloud:fake-session-1')!;
+    expect(cloud.source).toBe('claude-cloud');
+    expect(cloud.messages[0].blocks[0]).toMatchObject({ kind: 'tool_use', toolName: 'WebFetch', target: { action: 'fetch', value: 'https://example.com' } });
+    expect(cloud.messages[1].blocks[0]).toMatchObject({ kind: 'tool_result', toolName: 'WebFetch' });
+    const posts = all.conversations.find((c) => c.id === 'channel:team-space')!;
+    // The reply sits under the post it answers, before the later notice.
+    expect(posts.messages.map((m) => m.blocks[0].text)).toEqual(['Morning report is ready', 'Thanks. Please also check the calendar.', 'A task was paused']);
+    expect(posts.messages[0].author).toBe('An agent');
+    expect(posts.messages[2].blocks[0].kind).toBe('notice');
+    const design = all.conversations.find((c) => c.id === 'design:fake-design')!;
+    expect(design).toMatchObject({ source: 'claude-design', title: 'Poster', project: 'Posters' });
+    expect(design.messages[1].blocks.map((b) => b.kind)).toEqual(['thinking', 'tool_use', 'tool_result', 'text']);
+    expect(design.messages[0].usage?.input).toBe(12);
   });
 
   it('does not count a conversation twice when the same part is opened twice', () => {

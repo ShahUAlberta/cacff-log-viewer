@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_TYPES, conversationMatches, countMatches, visibleBlocks } from '../src/filters';
-import { conversationToMarkdown, fileNameFor } from '../src/markdown';
+import { conversationToMarkdown } from '../src/markdown';
+import { safeFileName } from '../src/ui/dom';
 import { mergeResults, parseBytes } from '../src/parsers';
 import { computeStats, fillDays } from '../src/stats';
 
@@ -86,6 +87,6 @@ describe('Markdown export', () => {
 
   it('makes safe file names', () => {
     const c = { ...all[0], title: 'Is this "real"? / café: yes!' };
-    expect(fileNameFor(c)).toBe('Is this real cafe yes.md');
+    expect(safeFileName(c.title, 'md')).toBe('Is this real cafe yes.md');
   });
 });

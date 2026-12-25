@@ -1,0 +1,19 @@
+{
+  "account_uuid": "sample-account",
+  "conversations_memory": "Pat is retired and lives in Calgary. Pat likes gardening and asks about online safety.",
+  "memory_files": [
+    {
+      "path": "/profile.md",
+      "content": "- Retired. Lives in Calgary.\n- Has a sister who loves gardening.",
+      "updated_at": "2026-12-08T09:05:00Z"
+    },
+    {
+      "path": "/topics/money.md",
+      "content": "- Was contacted by someone offering an investment in December 2026.",
+      "updated_at": "2026-12-10T15:21:00Z"
+    }
+  ],
+  "project_memories": {
+    "sample-project": "The garden plan project is about a small backyard in Calgary."
+  }
+}

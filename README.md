@@ -20,7 +20,17 @@ You do not have to trust us on this. The code is open. The build check in `scrip
 
 - Opens **Claude Code logs** (`.jsonl` files from `~/.claude/projects/`).
 - Opens a **Claude website export** (one or more `.zip` files, or the `conversations.json` inside).
-- Understands the newer export that comes in several parts. It reads your conversations and tells you which other parts it found (projects, memory, sign-in history and others). It keeps nothing from those other parts.
+- Understands the newer export that comes in several parts, and shows all of them on a **Your export** screen:
+  - Chats, cloud Claude Code sessions, posts in shared spaces and Claude Design chats.
+  - Scheduled tasks, in plain words ("Every Monday at 6:00 a.m."), with failed runs marked.
+  - Projects, with their instructions and documents.
+  - **What Claude remembers** about you.
+  - **What you have shared**, with items other people can see marked.
+  - **Check your sign-ins**, with a sign-in from another country gently marked.
+- Keeps private parts private. Memory, shared items and sign-ins are shown only on their own screens. They are never searched, never counted in the Summary and never printed. Links, email addresses, phone numbers and account numbers in the export are not kept at all.
+- Shows the final version of a chat when messages were edited or tried again. A button shows the earlier versions.
+- Lists the web pages Claude cited, as plain text. They are not links, on purpose.
+- Has advanced tools for technical users, off by default: exact search, filters by app and tool, saving as JSON, and keyboard shortcuts.
 - Shows each conversation as an easy-to-read chat with dates and times.
 - Hides Claude's thinking and tool details until you click to open them. When an export only has a summary of the thinking, it shows the summary.
 - Names the app behind each tool step, for example "Claude used Gmail".
@@ -125,7 +135,10 @@ src/backend.ts How the page asks the worker for the list, one conversation or nu
 src/filters.ts Search and filter logic
 src/stats.ts   Summary numbers
 src/markdown.ts Markdown export
-src/main.ts    The user interface
+src/main.ts    Starts the page and switches screens
+src/ui/        One file per screen: open, conversations, your export, summary
+src/i18n.ts    Wording, plurals, dates and languages
+src/records.ts The other parts of an export (projects, memory, sign-ins)
 tests/         Unit tests (fake data only)
 samples/       Fake sample logs
 ```

@@ -1,0 +1,14 @@
+{
+  "claude_code_cloud": [
+    {
+      "routine_id": "sample-routine",
+      "name": "Weekly backup check",
+      "prompt": "Check that the backups are in place. Remove backups older than 30 days. Write a short report.",
+      "schedule": {
+        "cron": "0 6 * * 1"
+      },
+      "enabled": true,
+      "agent_id": "sample-agent"
+    }
+  ]
+}

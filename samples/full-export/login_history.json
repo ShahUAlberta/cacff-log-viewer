@@ -1,0 +1,94 @@
+{
+  "login_events": [
+    {
+      "timestamp": "2026-12-01T16:00:00Z",
+      "method": "magic_link",
+      "account_uuid": "sample-account",
+      "ip_address": "192.0.2.10",
+      "location_info": {
+        "country": "CA",
+        "region": "",
+        "city": ""
+      },
+      "user_agent": {
+        "browser_family": "Chrome",
+        "browser_version": "149",
+        "os_family": "Windows",
+        "os_version": "11",
+        "device_family": "Other"
+      }
+    },
+    {
+      "timestamp": "2026-12-05T16:30:00Z",
+      "method": "magic_link",
+      "account_uuid": "sample-account",
+      "ip_address": "192.0.2.10",
+      "location_info": {
+        "country": "CA",
+        "region": "",
+        "city": ""
+      },
+      "user_agent": {
+        "browser_family": "Chrome",
+        "browser_version": "149",
+        "os_family": "Windows",
+        "os_version": "11",
+        "device_family": "Other"
+      }
+    },
+    {
+      "timestamp": "2026-12-08T08:55:00Z",
+      "method": "magic_link",
+      "account_uuid": "sample-account",
+      "ip_address": "192.0.2.10",
+      "location_info": {
+        "country": "CA",
+        "region": "",
+        "city": ""
+      },
+      "user_agent": {
+        "browser_family": "Chrome",
+        "browser_version": "149",
+        "os_family": "Windows",
+        "os_version": "11",
+        "device_family": "Other"
+      }
+    },
+    {
+      "timestamp": "2026-12-10T14:50:00Z",
+      "method": "magic_link",
+      "account_uuid": "sample-account",
+      "ip_address": "192.0.2.10",
+      "location_info": {
+        "country": "CA",
+        "region": "",
+        "city": ""
+      },
+      "user_agent": {
+        "browser_family": "Chrome",
+        "browser_version": "149",
+        "os_family": "Windows",
+        "os_version": "11",
+        "device_family": "Other"
+      }
+    },
+    {
+      "timestamp": "2026-12-11T03:12:00Z",
+      "method": "password",
+      "account_uuid": "sample-account",
+      "ip_address": "198.51.100.77",
+      "location_info": {
+        "country": "ZZ",
+        "region": "",
+        "city": ""
+      },
+      "user_agent": {
+        "browser_family": "Firefox",
+        "browser_version": "148",
+        "os_family": "Linux",
+        "os_version": "",
+        "device_family": "Other"
+      }
+    }
+  ]
+}

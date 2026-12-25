@@ -28,6 +28,7 @@
         <ul class="nav-list">
           <li><button type="button" class="nav-btn" data-view="open" aria-current="page">Open a file</button></li>
           <li><button type="button" class="nav-btn" data-view="conversations">Conversations</button></li>
+          <li><button type="button" class="nav-btn" data-view="export">Your export</button></li>
           <li><button type="button" class="nav-btn" data-view="summary">Summary</button></li>
           <li><button type="button" class="nav-btn" data-view="help">Help</button></li>
         </ul>
@@ -88,6 +89,7 @@
           <div class="btn-row">
             <button type="button" class="btn" id="sample-code-btn">Try a sample Claude Code log</button>
             <button type="button" class="btn" id="sample-ai-btn">Try a sample Claude website export</button>
+            <button type="button" class="btn" id="sample-full-btn">Try a sample of a full export</button>
           </div>
         </div>
 
@@ -121,6 +123,10 @@
                     <input id="date-to" type="date" />
                   </div>
                 </div>
+                <div class="field">
+                  <label for="filter-source">Where the conversation is from</label>
+                  <select id="filter-source"><option value="">Any</option></select>
+                </div>
                 <fieldset class="types">
                   <legend>Show these parts</legend>
                   <label class="check"><input type="checkbox" name="type" value="user" checked /> Your messages</label>
@@ -128,6 +134,21 @@
                   <label class="check"><input type="checkbox" name="type" value="thinking" checked /> Claude's thinking</label>
                   <label class="check"><input type="checkbox" name="type" value="tools" checked /> Tools Claude used</label>
                   <label class="check"><input type="checkbox" name="type" value="system" checked /> System notes</label>
+                </fieldset>
+                <label class="check"><input type="checkbox" id="advanced-toggle" /> Show advanced tools</label>
+                <fieldset class="types" id="advanced-filters" hidden>
+                  <legend>Advanced tools</legend>
+                  <label class="check"><input type="checkbox" id="whole-word" /> Match whole words only</label>
+                  <label class="check"><input type="checkbox" id="match-case" /> Match capital and small letters exactly</label>
+                  <div class="field">
+                    <label for="filter-app">Connected app Claude used</label>
+                    <select id="filter-app"><option value="">Any</option></select>
+                  </div>
+                  <div class="field">
+                    <label for="filter-tool">Tool Claude used</label>
+                    <select id="filter-tool"><option value="">Any</option></select>
+                  </div>
+                  <p class="field-hint">Keyboard shortcuts: press <kbd>/</kbd> to search, <kbd>J</kbd> for the next conversation and <kbd>K</kbd> for the one before.</p>
                 </fieldset>
               </details>
               <button type="button" class="btn btn-small" id="clear-filters">Clear search and filters</button>
@@ -141,6 +162,14 @@
             <p class="empty">Choose a conversation from the list to read it.</p>
           </div>
         </div>
+      </section>
+
+      <!-- YOUR EXPORT -->
+      <section id="view-export" class="view" aria-labelledby="export-title" hidden>
+        <h1 id="export-title" tabindex="-1">Your export</h1>
+        <p id="no-data-export" class="empty">No file is open yet. <button type="button" class="btn-link inline" data-goto="open">Open a file</button> to see what is in your export.</p>
+        <p id="export-print-note" class="print-only" hidden>This screen holds private information. It is not printed.</p>
+        <div id="export-body"></div>
       </section>
 
       <!-- SUMMARY -->
@@ -213,7 +242,8 @@
           <li>Open the downloaded <code>.zip</code> file in this tool. You do not need to unzip it first.</li>
         </ol>
         <p>Newer exports come in several parts. You get a small list file (its name starts with <code>manifest</code>) with a download link for each part. Download every part. The file with <code>conversations</code> in its name holds your chats. You can choose all the zip files at once.</p>
-        <p>The other parts hold things like your projects, what Claude remembers about you and your sign-in history. This version tells you which parts it found. It cannot show them yet, and it keeps nothing from them.</p>
+        <p>The other parts hold things like your projects, what Claude remembers about you and your sign-in history. Open them the same way. The <strong>Your export</strong> screen then shows a card for each part.</p>
+        <p>Three parts are private: what Claude remembers, what you have shared, and your sign-in history. They are shown only on their own screens. They are not searched, not counted in the Summary, and not printed.</p>
         <p>On a work account (Team or Enterprise), the account owner may need to turn on exports for you first.</p>
 
         <h2>What do the words mean?</h2>
@@ -226,6 +256,12 @@
           <dd>Some exports do not include Claude's full thinking. They include a short summary instead.</dd>
           <dt>Instructions added by the Claude app</dt>
           <dd>Text the Claude app added to the conversation on its own. You did not type it. It is hidden at first.</dd>
+          <dt>Earlier versions</dt>
+          <dd>When you edit a message or ask Claude to try again, the old version is kept. You see the final version first. A button shows the earlier ones.</dd>
+          <dt>Scheduled tasks</dt>
+          <dd>Tasks that run Claude on a schedule in the cloud, without you starting them. The Your export screen lists them.</dd>
+          <dt>Advanced tools</dt>
+          <dd>Extra tools for technical users, such as exact search, saving as JSON and keyboard shortcuts. Turn them on under "More filters".</dd>
           <dt>Show the full result</dt>
           <dd>Very long tool results are shortened so the page stays fast. This button reads the rest from your file again. Nothing is uploaded.</dd>
           <dt>System notes</dt>

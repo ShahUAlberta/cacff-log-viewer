@@ -1,15 +1,10 @@
 /// <reference lib="webworker" />
-// The background worker reads the files and keeps the conversations.
-// The page only receives what is on screen: the list, one conversation, or summary numbers.
+// The background worker reads the files and keeps everything that is open.
+// The page only receives what is on screen: the list, one item, or summary numbers.
 // This worker has no network access: the page's security policy blocks it.
-import { Store, type Query } from './store';
+import { STORE_METHODS, Store, type StoreMethod } from './store';
 
-export type WorkerRequest =
-  | { id: number; type: 'load'; files: File[] }
-  | { id: number; type: 'query'; query: Query }
-  | { id: number; type: 'get'; convId: string; full: boolean }
-  | { id: number; type: 'stats'; from?: string; to?: string }
-  | { id: number; type: 'clear' };
+export type WorkerRequest = { id: number; type: 'load'; files: File[] } | { id: number; type: 'call'; method: StoreMethod; args: unknown[] };
 
 export type WorkerResponse =
   | { type: 'progress'; fraction: number; label: string }
@@ -21,18 +16,9 @@ const store = new Store();
 const post = (msg: WorkerResponse) => ctx.postMessage(msg);
 
 async function handle(req: WorkerRequest): Promise<unknown> {
-  switch (req.type) {
-    case 'load':
-      return store.load(req.files, (fraction, label) => post({ type: 'progress', fraction, label }));
-    case 'query':
-      return store.query(req.query);
-    case 'get':
-      return req.full ? store.getFull(req.convId) : store.get(req.convId);
-    case 'stats':
-      return store.stats(req.from, req.to);
-    case 'clear':
-      return store.clear();
-  }
+  if (req.type === 'load') return store.load(req.files, (fraction, label) => post({ type: 'progress', fraction, label }));
+  if (!STORE_METHODS.includes(req.method)) throw new Error('Unknown request');
+  return (store[req.method] as (...args: unknown[]) => unknown)(...req.args);
 }
 
 // Requests are handled one at a time, in order.
