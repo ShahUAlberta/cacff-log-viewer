@@ -198,14 +198,17 @@ export function initOpen(changed: () => void): void {
   });
 
   $('clear-btn').addEventListener('click', async () => {
+    // The page forgets the files at once, before the background worker answers.
+    // So another screen opened in that short moment can never show something from a closed file.
+    setIndex([]);
+    $('load-result').hidden = true;
+    $('clear-btn').hidden = true;
+    onChange();
     try {
       await backend.clear();
     } catch {
       /* Nothing to clear. */
     }
-    setIndex([]);
-    $('load-result').hidden = true;
-    $('clear-btn').hidden = true;
     onChange();
     announce(t('All files are closed. Nothing from them is kept.'));
   });

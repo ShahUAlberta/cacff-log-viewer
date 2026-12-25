@@ -115,5 +115,7 @@ initOpen(() => {
   if (state.index.length === 0) {
     filters.source = filters.app = filters.tool = undefined;
   }
+  // If another screen is already showing, redraw it now, so it never shows something from a closed file.
+  if (state.view !== 'open') setView(state.view, false);
 });
 applyLanguage();

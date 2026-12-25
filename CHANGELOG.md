@@ -14,6 +14,10 @@
 - **Optional on-device AI summary**, under advanced tools. It uses the browser's own built-in AI if the browser already has it. The tool never starts a model download and never sends text anywhere. The summary is marked as possibly wrong and never replaces the list of things to look at.
 - The report notes include the name, size and SHA-256 fingerprint of the original file, so the notes can be matched to that file later.
 
+**Fixed**
+
+- Closing all files now clears every screen at once. Before, a screen opened in the same instant could briefly show a leftover count. The browser check in CI found this.
+
 **Accessibility**
 
 - An automated scan (axe-core) now runs on every screen in both languages and both colour themes. It finds no problems.

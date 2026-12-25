@@ -147,6 +147,7 @@ check('summary has no private text', !(await text(page, '#summary-body')).includ
 await page.click('[data-view="open"]');
 await page.click('#clear-btn');
 await page.click('[data-view="export"]');
+await page.waitForSelector('#no-data-export', { state: 'visible' }).catch(() => {});
 check('export empty after closing files', await page.isVisible('#no-data-export') && (await text(page, '#export-body')) === '');
 check('no console errors', errors.length === 0, errors.join(' | '));
 check('no network requests', requests.length === 0, requests.join(' | '));
