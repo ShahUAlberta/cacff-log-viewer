@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.3.0: Light on memory
+
+**New**
+
+- Files are read piece by piece. The whole file is never held in memory, even inside a zip.
+- The conversations stay in the background worker. The page holds only the list and the one conversation you are reading.
+- Search and the Summary numbers run in the background worker, so the page stays quick while you type.
+- Long tool results are shortened to 20,000 characters in memory. "Show the full result" reads the rest again from your file. Saving and printing with tools included do this for you, so saved files are complete.
+- A conversations file that was cut off now opens as far as it goes. Before, nothing was shown.
+- One conversation that is too large or nested too deeply is skipped on its own. The rest of the file still opens.
+- A memory budget test runs in CI. It reads a 250 MB fake export and fails if memory use goes over the budget.
+
+**Fixed**
+
+- The background worker now starts when the page is opened straight from disk. Before, the offline copy quietly did all its reading on the page, which could freeze it on large files.
+- Search no longer keeps a second lower-case copy of every conversation in memory.
+- The zip safety checks now count the bytes that really come out, so a zip cannot lie about its size.
+- A zip packed with thousands of tiny files can no longer crash the reader.
+
+**Measured**
+
+- 250 MB fake export: about 170 MB of memory at the peak. Before, a real 270 MB export used about 1.5 GB.
+
+**Not tested yet**
+
+- A laptop with 4 GB of memory, a tablet, Firefox and Safari. These need real devices.
+
 ## v0.2.0: Reads the current export
 
 **New**

@@ -1,12 +1,10 @@
 import './styles.css';
-import ParserWorker from './worker?worker&inline';
-import type { WorkerRequest, WorkerResponse } from './worker';
-import { ALL_TYPES, conversationMatches, countMatches, normalizeQuery, visibleBlocks, type Filters, type TypeFilter } from './filters';
+import { createBackend } from './backend';
+import { ALL_TYPES, normalizeQuery, visibleBlocks, type Filters, type TypeFilter } from './filters';
 import { conversationToMarkdown, fileNameFor, formatDateTime, speaker } from './markdown';
-import { mergeResults, parseBytes } from './parsers';
-import { computeStats, fillDays } from './stats';
+import { fillDays } from './stats';
 import { WARN_FILE_BYTES } from './limits';
-import type { Block, Conversation, Message, ParseResult, PartFound } from './types';
+import type { Block, Conversation, ConversationInfo, Hit, LoadSummary, Message, PartFound } from './types';
 import sampleCodeLog from '../samples/claude-code-sample.jsonl?raw';
 import sampleAiExport from '../samples/claude-ai-conversations.json?raw';
 
@@ -100,12 +98,30 @@ function savePrefs() {
 /* ---------- State ---------- */
 
 const prefs = loadPrefs();
-let data: ParseResult | null = null;
+// The conversations live in the background worker. The page keeps only the list and the one that is open.
+const backend = createBackend();
+let index: ConversationInfo[] = [];
+let infoById = new Map<string, ConversationInfo>();
+let hits: Hit[] = [];
+let current: Conversation | null = null;
+/** True when the open conversation was read again with its tool results whole. */
+let currentIsFull = false;
 const filters: Filters = { query: '', types: prefs.types };
 let selectedId: string | null = null;
 let listLimit = 100;
 let messageLimit = 150;
-let filtered: Conversation[] = [];
+
+function setIndex(list: ConversationInfo[]) {
+  index = list;
+  infoById = new Map(list.map((c) => [c.id, c]));
+}
+
+/** Shown when the background worker stops answering, which usually means the device ran out of memory. */
+function showBackendError(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err);
+  announce('Something went wrong while reading. Please close all files and try again.');
+  console.error(message);
+}
 
 const LIST_STEP = 100;
 const MESSAGE_STEP = 150;
@@ -136,7 +152,7 @@ document.querySelectorAll<HTMLButtonElement>('button[data-theme]').forEach((b) =
     prefs.theme = b.dataset.theme as Theme;
     applyDisplay();
     savePrefs();
-    if (currentView === 'summary') renderSummary();
+    if (currentView === 'summary') void renderSummary();
   }),
 );
 
@@ -156,8 +172,8 @@ function setView(view: View, focus = true) {
   });
   const titles: Record<View, string> = { open: 'Open a file', conversations: 'Conversations', summary: 'Summary', help: 'Help' };
   document.title = `${titles[view]} · CACFF Claude Log Viewer`;
-  if (view === 'conversations') renderConversations();
-  if (view === 'summary') renderSummary();
+  if (view === 'conversations') void renderConversations();
+  if (view === 'summary') void renderSummary();
   if (focus) {
     const h = document.querySelector<HTMLElement>(`#view-${view} h1`);
     h?.focus();
@@ -212,9 +228,12 @@ $('sample-ai-btn').addEventListener('click', () =>
 );
 
 $('clear-btn').addEventListener('click', () => {
-  data = null;
+  void backend.clear();
+  setIndex([]);
+  hits = [];
+  current = null;
+  currentIsFull = false;
   selectedId = null;
-  filtered = [];
   $('load-result').hidden = true;
   $('clear-btn').hidden = true;
   $('chat').replaceChildren(el('p', { class: 'empty', text: 'Choose a conversation from the list to read it.' }));
@@ -229,47 +248,6 @@ function showProgress(fraction: number, label: string) {
 
 let busy = false;
 
-function parseInWorker(files: File[]): Promise<ParseResult> {
-  return new Promise((resolve, reject) => {
-    let worker: Worker;
-    try {
-      worker = new ParserWorker();
-    } catch (err) {
-      reject(err);
-      return;
-    }
-    worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
-      const msg = e.data;
-      if (msg.type === 'progress') showProgress(msg.fraction, msg.label);
-      else if (msg.type === 'done') {
-        worker.terminate();
-        resolve(msg.result);
-      } else {
-        worker.terminate();
-        reject(new Error(msg.message));
-      }
-    };
-    worker.onerror = (e) => {
-      e.preventDefault();
-      worker.terminate();
-      reject(new Error('worker-failed'));
-    };
-    const req: WorkerRequest = { type: 'parse', files };
-    worker.postMessage(req);
-  });
-}
-
-/** Backup plan if the browser cannot run a background worker. Slower, but still private. */
-async function parseOnPage(files: File[]): Promise<ParseResult> {
-  const results: ParseResult[] = [];
-  for (const f of files) {
-    showProgress(0, `Reading ${f.name}`);
-    await new Promise((r) => setTimeout(r, 30));
-    results.push(parseBytes(f.name, new Uint8Array(await f.arrayBuffer())));
-  }
-  return mergeResults(results);
-}
-
 async function loadFiles(files: File[]) {
   if (busy) {
     announce('Still reading the last file. Please wait, then try again.');
@@ -281,19 +259,14 @@ async function loadFiles(files: File[]) {
   $('load-result').hidden = true;
   showProgress(0, 'Getting ready to read your file...');
   announce('Reading your file. Please wait.');
-  let result: ParseResult;
   try {
-    try {
-      result = await parseInWorker(files);
-    } catch (err) {
-      if (err instanceof Error && err.message !== 'worker-failed') throw err;
-      result = await parseOnPage(files);
-    }
     // Opening more files adds to what is already open.
-    data = data ? mergeResults([data, result]) : result;
-    showLoadResult(result);
+    const summary = await backend.load(files, showProgress);
+    setIndex(summary.index);
+    showLoadResult(summary);
   } catch (err) {
-    showLoadError(err instanceof Error ? err.message : String(err));
+    const message = err instanceof Error ? err.message : String(err);
+    showLoadError(message === 'worker-failed' ? 'The browser stopped reading the file. This device may not have enough memory for it.' : message);
   } finally {
     busy = false;
     $('progress-box').hidden = true;
@@ -338,12 +311,12 @@ function joinList(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
-function showLoadResult(r: ParseResult) {
+function showLoadResult(r: LoadSummary) {
   const box = $('load-result');
   box.className = 'notice';
   const parts: HTMLElement[] = [];
-  const count = r.conversations.length;
-  const total = data?.conversations.length ?? count;
+  const count = r.found;
+  const total = r.index.length;
   parts.push(
     el('p', {}, el('strong', { text: count ? `Done. ${plural(count, 'conversation was', 'conversations were')} found.` : 'No conversations were found in this file.' })),
   );
@@ -385,7 +358,7 @@ function showLoadResult(r: ParseResult) {
   }
   box.replaceChildren(...parts, btns);
   box.hidden = false;
-  $('clear-btn').hidden = !data || data.conversations.length === 0;
+  $('clear-btn').hidden = total === 0;
   listLimit = LIST_STEP;
   announce(parts.map((p) => p.textContent).join(' '));
   box.focus();
@@ -419,7 +392,7 @@ searchInput.addEventListener('input', () => {
   searchTimer = window.setTimeout(() => {
     filters.query = searchInput.value;
     listLimit = LIST_STEP;
-    renderConversations();
+    void renderConversations();
   }, 250);
 });
 for (const input of [fromInput, toInput]) {
@@ -427,7 +400,7 @@ for (const input of [fromInput, toInput]) {
     filters.from = fromInput.value || undefined;
     filters.to = toInput.value || undefined;
     listLimit = LIST_STEP;
-    renderConversations();
+    void renderConversations();
   });
 }
 for (const box of typeBoxes) {
@@ -452,7 +425,7 @@ $('clear-filters').addEventListener('click', () => {
   prefs.types = filters.types;
   savePrefs();
   listLimit = LIST_STEP;
-  renderConversations();
+  void renderConversations();
   announce('Search and filters are cleared.');
 });
 $('list-more').addEventListener('click', () => {
@@ -462,51 +435,101 @@ $('list-more').addEventListener('click', () => {
 
 /* ---------- Conversation list ---------- */
 
-function renderConversations() {
-  const has = !!data && data.conversations.length > 0;
+let querySeq = 0;
+
+/** Asks the worker which conversations match the search and dates, then draws the list and the chat. */
+async function renderConversations() {
+  const has = index.length > 0;
   $('no-data-conv').hidden = has;
   $('conv-layout').hidden = !has;
   if (!has) return;
-  filtered = data!.conversations.filter((c) => conversationMatches(c, filters));
+  const seq = ++querySeq;
+  try {
+    const result = await backend.query({ query: filters.query, from: filters.from, to: filters.to });
+    // A newer search may have started while this one was running. Only the newest is shown.
+    if (seq !== querySeq) return;
+    hits = result;
+  } catch (err) {
+    showBackendError(err);
+    return;
+  }
   renderList();
   renderChat();
 }
 
-function sourceLabel(c: Conversation) {
+function sourceLabel(c: { source: Conversation['source'] }) {
   return c.source === 'claude-code' ? 'Claude Code' : 'Claude website';
 }
 
 function renderList() {
   const list = $('conv-list');
   const q = normalizeQuery(filters.query);
-  const total = data?.conversations.length ?? 0;
+  const total = index.length;
   $('list-count').textContent =
-    filtered.length === total
+    hits.length === total
       ? `${plural(total, 'conversation', 'conversations')}`
-      : `Showing ${fmt(filtered.length)} of ${plural(total, 'conversation', 'conversations')}`;
-  const items = filtered.slice(0, listLimit).map((c) => {
+      : `Showing ${fmt(hits.length)} of ${plural(total, 'conversation', 'conversations')}`;
+  const shown = hits.slice(0, listLimit).flatMap((h) => {
+    const c = infoById.get(h.id);
+    return c ? [{ c, matches: h.matches }] : [];
+  });
+  const items = shown.map(({ c, matches }) => {
     const when = formatDateTime(c.updatedAt ?? c.startedAt) || 'Date not known';
-    const meta = el('span', { class: 'conv-item-meta' }, el('span', { class: 'tag', text: sourceLabel(c) }), `${when} · ${plural(c.messages.length, 'message', 'messages')}`);
+    const meta = el('span', { class: 'conv-item-meta' }, el('span', { class: 'tag', text: sourceLabel(c) }), `${when} · ${plural(c.messageCount, 'message', 'messages')}`);
     if (q) {
-      const n = countMatches(c.searchText, q);
-      meta.append(' · ', el('span', { class: 'match-badge', text: plural(n, 'match', 'matches') }));
+      meta.append(' · ', el('span', { class: 'match-badge', text: plural(matches, 'match', 'matches') }));
     }
     const btn = el('button', { class: 'conv-item', attrs: { type: 'button' } }, el('span', { class: 'conv-item-title' }, highlighted(c.title, q)), meta);
     if (c.id === selectedId) btn.setAttribute('aria-current', 'true');
     btn.addEventListener('click', () => {
-      selectedId = c.id;
-      messageLimit = MESSAGE_STEP;
       list.querySelectorAll('.conv-item').forEach((x) => x.removeAttribute('aria-current'));
       btn.setAttribute('aria-current', 'true');
-      renderChat(true);
+      void openConversation(c.id);
     });
     return el('li', {}, btn);
   });
   list.replaceChildren(...items);
-  if (filtered.length === 0) list.append(el('li', { class: 'empty', text: 'No conversations match. Try fewer words or clear the filters.' }));
+  if (hits.length === 0) list.append(el('li', { class: 'empty', text: 'No conversations match. Try fewer words or clear the filters.' }));
   const more = $('list-more');
-  more.hidden = filtered.length <= listLimit;
-  more.textContent = `Show more conversations (${fmt(filtered.length - listLimit)} more)`;
+  more.hidden = hits.length <= listLimit;
+  more.textContent = `Show more conversations (${fmt(hits.length - listLimit)} more)`;
+}
+
+/** Fetches one conversation from the worker and shows it. */
+async function openConversation(id: string) {
+  selectedId = id;
+  messageLimit = MESSAGE_STEP;
+  try {
+    const conv = await backend.get(id);
+    if (selectedId !== id) return; // Another conversation was chosen while this one was loading.
+    current = conv ?? null;
+    currentIsFull = false;
+  } catch (err) {
+    showBackendError(err);
+    return;
+  }
+  renderChat(true);
+}
+
+const hasCutParts = (c: Conversation) => c.messages.some((m) => m.blocks.some((b) => b.cut));
+
+/**
+ * Reads the open conversation again from its file, so shortened tool results are whole.
+ * Used by "Show the full result", and before saving or printing.
+ */
+async function loadFullConversation(): Promise<void> {
+  if (!current || currentIsFull || !hasCutParts(current)) return;
+  const id = current.id;
+  announce('Reading the full text from your file. Please wait.');
+  try {
+    const full = await backend.get(id, true);
+    if (full && selectedId === id) {
+      current = full;
+      currentIsFull = true;
+    }
+  } catch (err) {
+    showBackendError(err);
+  }
 }
 
 /* ---------- Chat view ---------- */
@@ -537,6 +560,16 @@ function detailsBlock(summary: string, b: Block, q: string, kindClass: string): 
   const d = el('details', { class: `block-details ${kindClass}${b.isError ? ' error' : ''}` });
   d.dataset.kind = b.kind === 'thinking' ? 'thinking' : 'tools';
   d.append(el('summary', { text: summary }), el('div', { class: 'block-body' }, b.statusText ? el('p', { class: 'msg-note', text: b.statusText }) : null, textBlock(b.text, q, b.kind === 'thinking' ? 'msg-text thinking-text' : 'msg-text code-text')));
+  if (b.cut) {
+    // Long tool results are shortened to save memory. The rest is still in the file.
+    const more = el('button', { class: 'btn btn-small no-print', text: `Show the full result (${fmt(b.cut)} more characters)`, attrs: { type: 'button' } });
+    more.addEventListener('click', async () => {
+      await loadFullConversation();
+      renderChat();
+      announce('The full text is now shown.');
+    });
+    d.querySelector('.block-body')?.append(more);
+  }
   // Open automatically when it contains a search match.
   if (q && b.text.toLowerCase().includes(q)) d.open = true;
   return d;
@@ -587,7 +620,7 @@ function messageHeading(m: Message, blocks: Block[]): string {
 
 function renderChat(focus = false) {
   const chat = $('chat');
-  const conv = data?.conversations.find((c) => c.id === selectedId);
+  const conv = current && current.id === selectedId ? current : null;
   if (!conv) {
     chat.replaceChildren(el('p', { class: 'empty', text: 'Choose a conversation from the list to read it.' }));
     return;
@@ -621,9 +654,13 @@ function renderChat(focus = false) {
     el('label', { class: 'check', attrs: { for: 'inc-tools' } }, incTools, 'Include tools Claude used when saving'),
   );
 
-  saveMd.addEventListener('click', () => {
+  saveMd.addEventListener('click', async () => {
+    const includeThinking = incThinking.checked;
+    const includeTools = incTools.checked;
+    // A saved file should be complete, so shortened tool results are read in full first.
+    if (includeTools) await loadFullConversation();
     // The saved file matches what is on screen: the same date range and the chosen parts.
-    const md = conversationToMarkdown(conv, { includeThinking: incThinking.checked, includeTools: incTools.checked, from: filters.from, to: filters.to });
+    const md = conversationToMarkdown(current ?? conv, { includeThinking, includeTools, from: filters.from, to: filters.to });
     const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
     const a = el('a', { attrs: { href: url, download: fileNameFor(conv) } });
     document.body.append(a);
@@ -634,11 +671,13 @@ function renderChat(focus = false) {
   });
 
   const body = el('div', { class: 'messages' });
-  print.addEventListener('click', () => {
+  print.addEventListener('click', async () => {
     const thinking = incThinking.checked;
     const tools = incTools.checked;
+    const wasFull = currentIsFull;
+    if (tools) await loadFullConversation();
     // Print the whole conversation, not only the messages loaded so far.
-    if (visible.length > messageLimit) {
+    if (visible.length > messageLimit || currentIsFull !== wasFull) {
       messageLimit = Number.MAX_SAFE_INTEGER;
       renderChat();
       $<HTMLInputElement>('inc-thinking').checked = thinking;
@@ -806,15 +845,25 @@ function table(headers: string[], rows: (string | number)[][], numericCols: numb
   return t;
 }
 
-function renderSummary() {
-  const has = !!data && data.conversations.length > 0;
+let summarySeq = 0;
+
+async function renderSummary() {
+  const has = index.length > 0;
   $('no-data-summary').hidden = has;
   const out = $('summary-body');
   if (!has) {
     out.replaceChildren();
     return;
   }
-  const s = computeStats(data!.conversations, filters.from, filters.to);
+  const seq = ++summarySeq;
+  let s;
+  try {
+    s = await backend.stats(filters.from, filters.to);
+  } catch (err) {
+    showBackendError(err);
+    return;
+  }
+  if (seq !== summarySeq) return;
   const nodes: Node[] = [];
   if (filters.from || filters.to) {
     nodes.push(el('p', { class: 'notice warn', text: `These numbers only count messages ${filters.from ? `from ${dayLabel(filters.from, { dateStyle: 'long' })} ` : ''}${filters.to ? `up to ${dayLabel(filters.to, { dateStyle: 'long' })}` : ''}, because a date filter is turned on in Conversations.` }));

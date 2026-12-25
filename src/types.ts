@@ -17,6 +17,8 @@ export interface Block {
   statusText?: string;
   /** True when a thinking block holds a summary, because the full thinking is hidden. */
   isSummary?: boolean;
+  /** Characters left out of `text` to save memory. The full text can be read again from the file. */
+  cut?: number;
 }
 
 export type Role = 'user' | 'assistant' | 'system';
@@ -55,8 +57,51 @@ export interface Conversation {
   summary?: string;
   /** Replies that were stopped or empty, and so are not shown. */
   emptyMessages?: number;
-  /** Lower-case copy of all text, used for fast searching. */
-  searchText: string;
+}
+
+/** The light details of a conversation that the page keeps for its list. */
+export interface ConversationInfo {
+  id: string;
+  title: string;
+  source: Source;
+  fileName: string;
+  updatedAt?: string;
+  startedAt?: string;
+  messageCount: number;
+}
+
+/** A conversation that matches the current search and dates. */
+export interface Hit {
+  id: string;
+  /** Number of times the search words appear. Zero when there is no search. */
+  matches: number;
+}
+
+/** What the page is told after files are read. The conversations themselves stay in the worker. */
+export interface LoadSummary {
+  /** Conversations found in the files just read. */
+  found: number;
+  skipped: number;
+  total: number;
+  files: string[];
+  warnings: string[];
+  parts: PartFound[];
+  unknownFiles: number;
+  /** Every conversation now open, newest first. */
+  index: ConversationInfo[];
+}
+
+/** Options for reading a file. */
+export interface ParseOptions {
+  /** Read only this conversation (its full id), and keep its tool results whole. */
+  only?: string;
+}
+
+/** The parts of a File that the readers need. */
+export interface FileLike {
+  name: string;
+  size: number;
+  stream(): ReadableStream<Uint8Array>;
 }
 
 /** A part of a Claude export that was recognised. */

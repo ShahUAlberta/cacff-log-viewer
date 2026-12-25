@@ -1,35 +1,49 @@
 /// <reference lib="webworker" />
-// Runs file reading in the background so the page never freezes.
+// The background worker reads the files and keeps the conversations.
+// The page only receives what is on screen: the list, one conversation, or summary numbers.
 // This worker has no network access: the page's security policy blocks it.
-import { mergeResults, parseBytes } from './parsers';
-import type { ParseResult } from './types';
+import { Store, type Query } from './store';
 
-export type WorkerRequest = { type: 'parse'; files: File[] };
+export type WorkerRequest =
+  | { id: number; type: 'load'; files: File[] }
+  | { id: number; type: 'query'; query: Query }
+  | { id: number; type: 'get'; convId: string; full: boolean }
+  | { id: number; type: 'stats'; from?: string; to?: string }
+  | { id: number; type: 'clear' };
+
 export type WorkerResponse =
   | { type: 'progress'; fraction: number; label: string }
-  | { type: 'done'; result: ParseResult }
-  | { type: 'error'; message: string };
+  | { type: 'done'; id: number; result: unknown }
+  | { type: 'error'; id: number; message: string };
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
+const store = new Store();
+const post = (msg: WorkerResponse) => ctx.postMessage(msg);
 
-ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
-  const { files } = event.data;
-  try {
-    const results: ParseResult[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      post({ type: 'progress', fraction: i / files.length, label: `Opening ${file.name}` });
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      results.push(
-        parseBytes(file.name, bytes, (f) => post({ type: 'progress', fraction: (i + f) / files.length, label: `Reading ${file.name}` })),
-      );
-    }
-    post({ type: 'done', result: mergeResults(results) });
-  } catch (err) {
-    post({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+async function handle(req: WorkerRequest): Promise<unknown> {
+  switch (req.type) {
+    case 'load':
+      return store.load(req.files, (fraction, label) => post({ type: 'progress', fraction, label }));
+    case 'query':
+      return store.query(req.query);
+    case 'get':
+      return req.full ? store.getFull(req.convId) : store.get(req.convId);
+    case 'stats':
+      return store.stats(req.from, req.to);
+    case 'clear':
+      return store.clear();
   }
-};
-
-function post(msg: WorkerResponse) {
-  ctx.postMessage(msg);
 }
+
+// Requests are handled one at a time, in order.
+let queue: Promise<void> = Promise.resolve();
+ctx.onmessage = (event: MessageEvent<WorkerRequest>) => {
+  const req = event.data;
+  queue = queue.then(async () => {
+    try {
+      post({ type: 'done', id: req.id, result: await handle(req) });
+    } catch (err) {
+      post({ type: 'error', id: req.id, message: err instanceof Error ? err.message : String(err) });
+    }
+  });
+};

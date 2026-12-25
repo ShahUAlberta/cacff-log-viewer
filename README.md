@@ -28,7 +28,7 @@ You do not have to trust us on this. The code is open. The build check in `scrip
 - Shows a summary: number of conversations, messages per day, tools used and token counts.
 - Saves a conversation as a Markdown text file, or prints it and saves it as a PDF.
 - Has a plain-language Help page that explains where to find your files.
-- Opens big files (50 MB and more) without freezing. The reading happens in the background.
+- Opens very large exports without freezing. Files are read piece by piece in the background, so the whole file is never held in memory. The page itself only holds the list and the one conversation you are reading.
 - Skips damaged lines and tells you how many were skipped.
 - Refuses unsafe files with a plain message: zip files that unpack to far more than their size, zip files with too many files, and data nested too deeply.
 
@@ -86,7 +86,8 @@ You need Node.js 22 or newer.
 ```bash
 npm ci --ignore-scripts   # install the pinned dependencies
 npm run dev     # run a local copy with live reload
-npm test        # run the parser tests (fake data only)
+npm test        # run the tests (fake data only)
+npm run test:memory   # read a 250 MB fake export and check memory stays within budget
 npm run build   # build dist/index.html and add the security policy
 ```
 
@@ -97,13 +98,30 @@ Notes:
 - All log text is shown with `textContent`. The app never uses `innerHTML` for file content.
 - Dependencies are kept small and pinned: `fflate` (to open ZIP files) at run time, plus Vite, TypeScript and Vitest for building and testing.
 
+### Memory
+
+Version 0.3.0 reads files as a stream and keeps one copy of the data in the background worker.
+
+| Test (December 2026) | Result |
+| --- | --- |
+| 250 MB fake export, memory budget test in CI | About 170 MB at the peak. The test fails above 300 MB. |
+| 242 MB fake export in Chrome on a desktop | Opens in about 1.5 seconds. The page itself uses about 3 MB. |
+| The same export as a 9 MB zip | Opens in about 3 seconds. |
+
+Before this version, a real 270 MB export used about 1.5 GB.
+
+Not tested yet: a laptop with 4 GB of memory, a tablet, Firefox and Safari. If you try one, please open an issue with what you saw. Use fake data only.
+
 ### Project layout
 
 ```
 src/parsers/   Readers for Claude Code logs and claude.ai exports
 src/parsers/registry.ts  One reader per kind of export file. Add new formats here.
 src/limits.ts  Safety limits for large or hostile files
-src/worker.ts  Background worker that reads files
+src/parsers/stream.ts  Reads files piece by piece (zip, JSON list, JSON Lines)
+src/worker.ts  Background worker that reads files and keeps the conversations
+src/store.ts   The one copy of the data, held in the worker
+src/backend.ts How the page asks the worker for the list, one conversation or numbers
 src/filters.ts Search and filter logic
 src/stats.ts   Summary numbers
 src/markdown.ts Markdown export

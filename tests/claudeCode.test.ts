@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { conversationMatchCount, makeMatcher } from '../src/filters';
 import { parseClaudeCodeText } from '../src/parsers';
 
 const sample = readFileSync(new URL('../samples/claude-code-sample.jsonl', import.meta.url), 'utf8');
@@ -43,10 +44,11 @@ describe('Claude Code log parser', () => {
     expect(results[0].text).toContain('File created successfully');
   });
 
-  it('builds a lower-case search index', () => {
+  it('finds words in messages and tool names, whatever the letter case', () => {
     const c = parseClaudeCodeText(sample).conversations[0];
-    expect(c.searchText).toContain('call your bank');
-    expect(c.searchText).toContain('bash');
+    expect(conversationMatchCount(c, makeMatcher('CALL YOUR BANK'))).toBeGreaterThan(0);
+    expect(conversationMatchCount(c, makeMatcher('bash'))).toBeGreaterThan(0);
+    expect(conversationMatchCount(c, makeMatcher('no such words here'))).toBe(0);
   });
 
   it('splits several sessions in one file and falls back to the first message for a title', () => {

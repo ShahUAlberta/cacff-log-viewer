@@ -29,6 +29,8 @@ jobs:
       # --ignore-scripts stops packages from running their own code during install.
       - run: npm ci --ignore-scripts
       - run: npm test
+      - name: Check memory use on a large fake export
+        run: npm run test:memory
       - run: npm run build
       - name: Show the SHA-256 hash of the offline copy
         run: sha256sum dist/cacff-log-viewer.html
