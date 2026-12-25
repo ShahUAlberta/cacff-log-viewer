@@ -1,5 +1,5 @@
 import type { Block, Conversation, Message, ParseResult } from '../types';
-import { buildSearchText, firstUserText, isObject, makeTitle, normalizeContent, str } from './content';
+import { buildSearchText, firstSentence, firstUserText, isObject, linkToolResults, makeTitle, normalizeContent, str } from './content';
 
 /**
  * Reads conversations.json from a claude.ai data export.
@@ -10,7 +10,7 @@ export function parseClaudeAiData(data: unknown, fileName = 'conversations.json'
   if (Array.isArray(data)) list = data;
   else if (isObject(data) && Array.isArray(data.conversations)) list = data.conversations;
 
-  const result: ParseResult = { conversations: [], skipped: 0, total: 0, files: [fileName], warnings: [] };
+  const result: ParseResult = { conversations: [], skipped: 0, total: 0, files: [fileName], warnings: [], parts: [] };
   if (!list) {
     result.warnings.push(`${fileName} does not look like a Claude website export. No conversations were found in it.`);
     return result;
@@ -23,6 +23,7 @@ export function parseClaudeAiData(data: unknown, fileName = 'conversations.json'
       return;
     }
     const messages: Message[] = [];
+    let emptyMessages = 0;
     item.chat_messages.forEach((raw, i) => {
       if (!isObject(raw)) return;
       const sender = str(raw.sender);
@@ -38,7 +39,11 @@ export function parseClaudeAiData(data: unknown, fileName = 'conversations.json'
           blocks.push({ kind: 'attachment', text: `[Attached file: ${name}]` });
         }
       }
-      if (blocks.length === 0) return;
+      if (blocks.length === 0) {
+        // A reply that was stopped or failed. It has nothing to show, but it is counted.
+        emptyMessages++;
+        return;
+      }
       messages.push({
         id: str(raw.uuid) ?? `${index}-${i}`,
         role,
@@ -47,9 +52,11 @@ export function parseClaudeAiData(data: unknown, fileName = 'conversations.json'
       });
     });
 
+    linkToolResults(messages);
+    const summary = str(item.summary)?.trim() || undefined;
     const conv: Conversation = {
       id: `ai:${str(item.uuid) ?? index}`,
-      title: makeTitle(str(item.name)?.trim() || firstUserText(messages)),
+      title: makeTitle(str(item.name)?.trim() || firstSentence(summary) || firstUserText(messages)),
       source: 'claude-ai',
       fileName,
       startedAt: str(item.created_at) ?? messages[0]?.timestamp,
@@ -57,8 +64,11 @@ export function parseClaudeAiData(data: unknown, fileName = 'conversations.json'
       messages,
       searchText: '',
     };
+    if (summary) conv.summary = summary.length > 4000 ? summary.slice(0, 3997) + '...' : summary;
+    if (emptyMessages) conv.emptyMessages = emptyMessages;
     conv.searchText = buildSearchText(conv);
     result.conversations.push(conv);
   });
+  result.parts = [{ kind: 'conversations', count: result.conversations.length }];
   return result;
 }

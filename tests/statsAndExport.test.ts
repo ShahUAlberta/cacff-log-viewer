@@ -13,10 +13,12 @@ const all = mergeResults([
 describe('summary numbers', () => {
   it('counts conversations, messages, tools and tokens', () => {
     const s = computeStats(all);
-    expect(s.conversations).toBe(3);
-    expect(s.toolCalls).toBe(3);
+    expect(s.conversations).toBe(4);
+    expect(s.toolCalls).toBe(4);
+    expect(s.emptyReplies).toBe(1);
     expect(s.tools).toEqual([
       { name: 'Bash', count: 1 },
+      { name: 'search_threads', count: 1 },
       { name: 'web_search', count: 1 },
       { name: 'Write', count: 1 },
     ]);

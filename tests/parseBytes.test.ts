@@ -17,18 +17,18 @@ describe('file type detection', () => {
 
   it('reads conversations.json', () => {
     const r = parseBytes('conversations.json', new Uint8Array(convJson));
-    expect(r.conversations).toHaveLength(2);
+    expect(r.conversations).toHaveLength(3);
   });
 
   it('reads the sample export ZIP', () => {
     const r = parseBytes('export.zip', new Uint8Array(zipFile));
-    expect(r.conversations).toHaveLength(2);
+    expect(r.conversations).toHaveLength(3);
     expect(r.files).toEqual(['export.zip']);
   });
 
   it('finds conversations.json inside a sub-folder of a ZIP', () => {
     const zip = zipSync({ 'data-2026/conversations.json': new Uint8Array(convJson), 'data-2026/users.json': strToU8('[]') });
-    expect(parseBytes('x.zip', zip).conversations).toHaveLength(2);
+    expect(parseBytes('x.zip', zip).conversations).toHaveLength(3);
   });
 
   it('explains when a ZIP has nothing to read', () => {
@@ -60,7 +60,7 @@ describe('file type detection', () => {
     const b = parseBytes('b.jsonl', new Uint8Array(jsonl));
     const c = parseBytes('conversations.json', new Uint8Array(convJson));
     const m = mergeResults([a, b, c]);
-    expect(m.conversations).toHaveLength(3);
+    expect(m.conversations).toHaveLength(4);
     expect(m.skipped).toBe(2);
     expect(m.files).toEqual(['a.jsonl', 'b.jsonl', 'conversations.json']);
     // Newest first.

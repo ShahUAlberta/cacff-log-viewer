@@ -1,0 +1,50 @@
+name: Release
+
+# Runs when a version tag such as v0.2.0 is pushed.
+# It builds the single file, records its SHA-256 hash, and publishes both on a GitHub Release.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish the release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the build attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - name: Check the tag matches the version in package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - name: Write the SHA-256 hash
+        working-directory: dist
+        run: sha256sum cacff-log-viewer.html | tee SHA256SUMS.txt
+      - name: Attest where the file was built
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: dist/cacff-log-viewer.html
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/cacff-log-viewer.html dist/SHA256SUMS.txt \
+            --title "CACFF Claude Log Viewer $TAG" \
+            --notes-file CHANGELOG.md \
+            --verify-tag

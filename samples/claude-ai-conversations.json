@@ -4,13 +4,20 @@
     "name": "Is this grandparent phone call real?",
     "created_at": "2026-12-01T18:20:00.000000Z",
     "updated_at": "2026-12-01T18:24:00.000000Z",
-    "account": { "uuid": "sample-account" },
+    "account": {
+      "uuid": "sample-account"
+    },
     "chat_messages": [
       {
         "uuid": "sample-msg-0001",
         "sender": "human",
         "text": "Someone called saying they were my grandson and needed bail money in gift cards. What should I do?",
-        "content": [{ "type": "text", "text": "Someone called saying they were my grandson and needed bail money in gift cards. What should I do?" }],
+        "content": [
+          {
+            "type": "text",
+            "text": "Someone called saying they were my grandson and needed bail money in gift cards. What should I do?"
+          }
+        ],
         "created_at": "2026-12-01T18:20:00.000000Z",
         "updated_at": "2026-12-01T18:20:00.000000Z",
         "attachments": [],
@@ -21,8 +28,14 @@
         "sender": "assistant",
         "text": "",
         "content": [
-          { "type": "thinking", "thinking": "This is the well known grandparent scam. Give calm, clear steps." },
-          { "type": "text", "text": "This is a common scam. Hang up. Call your grandson or another family member on a number you already know. Real police and courts never ask for gift cards." }
+          {
+            "type": "thinking",
+            "thinking": "This is the well known grandparent scam. Give calm, clear steps."
+          },
+          {
+            "type": "text",
+            "text": "This is a common scam. Hang up. Call your grandson or another family member on a number you already know. Real police and courts never ask for gift cards."
+          }
         ],
         "created_at": "2026-12-01T18:20:09.000000Z",
         "updated_at": "2026-12-01T18:20:09.000000Z",
@@ -34,16 +47,40 @@
         "sender": "human",
         "text": "Who can I report it to?",
         "created_at": "2026-12-01T18:23:00.000000Z",
-        "attachments": [{ "file_name": "call-notes.txt", "file_type": "text/plain", "extracted_content": "Caller said he was in jail." }],
+        "attachments": [
+          {
+            "file_name": "call-notes.txt",
+            "file_type": "text/plain",
+            "extracted_content": "Caller said he was in jail."
+          }
+        ],
         "files": []
       },
       {
         "uuid": "sample-msg-0004",
         "sender": "assistant",
         "content": [
-          { "type": "tool_use", "name": "web_search", "input": { "query": "report fraud Canada" } },
-          { "type": "tool_result", "name": "web_search", "content": [{ "type": "text", "text": "Sample search result: Canadian Anti-Fraud Centre" }] },
-          { "type": "text", "text": "You can report it to your local police and to the Canadian Anti-Fraud Centre." }
+          {
+            "type": "tool_use",
+            "name": "web_search",
+            "input": {
+              "query": "report fraud Canada"
+            }
+          },
+          {
+            "type": "tool_result",
+            "name": "web_search",
+            "content": [
+              {
+                "type": "text",
+                "text": "Sample search result: Canadian Anti-Fraud Centre"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "You can report it to your local police and to the Canadian Anti-Fraud Centre."
+          }
         ],
         "created_at": "2026-12-01T18:24:00.000000Z"
       }
@@ -55,8 +92,142 @@
     "created_at": "2026-12-03T14:00:00.000000Z",
     "updated_at": "2026-12-03T14:01:00.000000Z",
     "chat_messages": [
-      { "uuid": "sample-msg-0005", "sender": "human", "text": "How do I make a strong password I can remember?", "created_at": "2026-12-03T14:00:00.000000Z" },
-      { "uuid": "sample-msg-0006", "sender": "assistant", "text": "Use three or four random words together, like a short silly sentence. Add a number. Use a different one for every important account.", "created_at": "2026-12-03T14:01:00.000000Z" }
+      {
+        "uuid": "sample-msg-0005",
+        "sender": "human",
+        "text": "How do I make a strong password I can remember?",
+        "created_at": "2026-12-03T14:00:00.000000Z"
+      },
+      {
+        "uuid": "sample-msg-0006",
+        "sender": "assistant",
+        "text": "Use three or four random words together, like a short silly sentence. Add a number. Use a different one for every important account.",
+        "created_at": "2026-12-03T14:01:00.000000Z"
+      }
+    ]
+  },
+  {
+    "uuid": "sample-conv-0003",
+    "name": "",
+    "summary": "**Conversation overview**\n\nThe person asked Claude to check a letter that claimed to be from their bank. Claude searched their email, found the letter and explained three warning signs.",
+    "created_at": "2026-12-02T16:00:00.000000Z",
+    "updated_at": "2026-12-02T16:03:00.000000Z",
+    "account": {
+      "uuid": "sample-account"
+    },
+    "chat_messages": [
+      {
+        "uuid": "sample-msg-0007",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000000",
+        "sender": "human",
+        "text": "Can you look in my email for the letter from my bank and tell me if it is real?",
+        "content": [
+          {
+            "type": "injected_prompt_block",
+            "prompt": "The user has connected their email. Use the email tools only when the user asks.",
+            "injection_source": "sample"
+          },
+          {
+            "type": "text",
+            "text": "Can you look in my email for the letter from my bank and tell me if it is real?"
+          }
+        ],
+        "created_at": "2026-12-02T16:00:00.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "sample-msg-0008",
+        "parent_message_uuid": "sample-msg-0007",
+        "sender": "assistant",
+        "text": "",
+        "content": [],
+        "created_at": "2026-12-02T16:00:05.000000Z",
+        "attachments": [],
+        "files": []
+      },
+      {
+        "uuid": "sample-msg-0009",
+        "parent_message_uuid": "sample-msg-0007",
+        "sender": "assistant",
+        "text": "",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "thinking_hidden": true,
+            "summaries": [
+              {
+                "summary": "Planning to search the inbox for the bank letter."
+              },
+              {
+                "summary": "Checking the sender address and the link for warning signs."
+              }
+            ],
+            "start_timestamp": "2026-12-02T16:01:00.000000Z",
+            "stop_timestamp": "2026-12-02T16:01:04.000000Z"
+          },
+          {
+            "type": "token_budget"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_sample_01",
+            "name": "search_threads",
+            "input": {
+              "query": "from:bank letter"
+            },
+            "integration_name": "Gmail",
+            "message": "Searching your email",
+            "is_mcp_app": false
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_sample_01",
+            "is_error": false,
+            "integration_name": "Gmail",
+            "message": "Found 1 email",
+            "content": [
+              {
+                "type": "text",
+                "text": "1 email found. Subject: Urgent: confirm your account. Sender: security@example-bank-alerts.example"
+              }
+            ],
+            "structured_content": {
+              "threads": [
+                {
+                  "sender": "security@example-bank-alerts.example",
+                  "internal_copy": "SAMPLE-STRUCTURED-COPY"
+                }
+              ]
+            },
+            "display_content": {
+              "type": "table",
+              "rows": [
+                [
+                  "SAMPLE-DISPLAY-COPY"
+                ]
+              ]
+            },
+            "meta": {
+              "sample": true
+            }
+          },
+          {
+            "type": "sample_future_block",
+            "data": {
+              "a": 1
+            }
+          },
+          {
+            "type": "text",
+            "text": "I found the letter. It has three warning signs. The sender address is not your bank's real address. It says your account will close today. It asks you to click a link and type your password. Do not click the link. Call your bank using the number on the back of your card."
+          }
+        ],
+        "created_at": "2026-12-02T16:03:00.000000Z",
+        "attachments": [],
+        "files": []
+      }
     ]
   }
 ]

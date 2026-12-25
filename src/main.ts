@@ -5,7 +5,8 @@ import { ALL_TYPES, conversationMatches, countMatches, normalizeQuery, visibleBl
 import { conversationToMarkdown, fileNameFor, formatDateTime, speaker } from './markdown';
 import { mergeResults, parseBytes } from './parsers';
 import { computeStats, fillDays } from './stats';
-import type { Block, Conversation, Message, ParseResult } from './types';
+import { WARN_FILE_BYTES } from './limits';
+import type { Block, Conversation, Message, ParseResult, PartFound } from './types';
 import sampleCodeLog from '../samples/claude-code-sample.jsonl?raw';
 import sampleAiExport from '../samples/claude-ai-conversations.json?raw';
 
@@ -39,11 +40,12 @@ function announce(text: string) {
 /** Shows text with search words highlighted. Never uses innerHTML, so log content cannot run as code. */
 function highlighted(text: string, q: string): DocumentFragment {
   const frag = document.createDocumentFragment();
-  if (!q) {
+  const lower = q ? text.toLowerCase() : '';
+  // A few letters change length when lower-cased. Then positions no longer line up, so skip highlighting.
+  if (!q || lower.length !== text.length) {
     frag.append(text);
     return frag;
   }
-  const lower = text.toLowerCase();
   let pos = 0;
   let i = lower.indexOf(q);
   while (i !== -1) {
@@ -212,6 +214,7 @@ $('sample-ai-btn').addEventListener('click', () =>
 $('clear-btn').addEventListener('click', () => {
   data = null;
   selectedId = null;
+  filtered = [];
   $('load-result').hidden = true;
   $('clear-btn').hidden = true;
   $('chat').replaceChildren(el('p', { class: 'empty', text: 'Choose a conversation from the list to read it.' }));
@@ -268,7 +271,12 @@ async function parseOnPage(files: File[]): Promise<ParseResult> {
 }
 
 async function loadFiles(files: File[]) {
-  if (busy) return;
+  if (busy) {
+    announce('Still reading the last file. Please wait, then try again.');
+    return;
+  }
+  const big = files.find((f) => f.size > WARN_FILE_BYTES);
+  if (big && !window.confirm(`${big.name} is very large. It may be slow on this device. Continue?`)) return;
   busy = true;
   $('load-result').hidden = true;
   showProgress(0, 'Getting ready to read your file...');
@@ -290,6 +298,44 @@ async function loadFiles(files: File[]) {
     busy = false;
     $('progress-box').hidden = true;
   }
+}
+
+/** Plain names for the export parts this version recognises but cannot show yet. */
+function otherPartLabels(parts: PartFound[]): string[] {
+  const out: string[] = [];
+  for (const p of parts) {
+    switch (p.kind) {
+      case 'cloud-sessions':
+        out.push(p.count ? plural(p.count, 'cloud Claude Code session', 'cloud Claude Code sessions') : 'cloud Claude Code activity');
+        break;
+      case 'design-chats':
+        out.push(plural(p.count, 'Claude Design chat', 'Claude Design chats'));
+        break;
+      case 'projects':
+        out.push(plural(p.count, 'project', 'projects'));
+        break;
+      case 'memories':
+        out.push('what Claude remembers about you');
+        break;
+      case 'shared-items':
+        out.push(p.count ? plural(p.count, 'page or artifact you made', 'pages and artifacts you made') : 'pages and artifacts you made');
+        break;
+      case 'account':
+        out.push('your account details and sign-in history');
+        break;
+      case 'feedback':
+        out.push('feedback you sent');
+        break;
+      default:
+        break;
+    }
+  }
+  return out;
+}
+
+function joinList(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 function showLoadResult(r: ParseResult) {
@@ -317,7 +363,15 @@ function showLoadResult(r: ParseResult) {
     box.classList.add('warn');
     parts.push(el('p', { text: w }));
   }
-  if (count === 0 && r.warnings.length === 0) {
+  const others = otherPartLabels(r.parts ?? []);
+  if (others.length) {
+    parts.push(el('p', { text: `Also found: ${joinList(others)}. This version cannot show ${others.length === 1 ? 'this part' : 'these parts'} yet. Nothing from ${others.length === 1 ? 'it' : 'them'} is kept.` }));
+    if (count === 0) parts.push(el('p', { text: 'To read your chats, open the zip file with "conversations" in its name.' }));
+  }
+  if (r.unknownFiles) {
+    parts.push(el('p', { class: 'msg-note', text: `${plural(r.unknownFiles, 'other file in the zip was', 'other files in the zip were')} not recognised and left unread.` }));
+  }
+  if (count === 0 && r.warnings.length === 0 && others.length === 0) {
     box.classList.add('warn');
     parts.push(el('p', { text: 'Check that you chose a Claude Code .jsonl file or a Claude website export. The Help page explains where to find them.' }));
   }
@@ -463,10 +517,12 @@ function textBlock(text: string, q: string, className = 'msg-text'): HTMLElement
   if (text.length > PREVIEW_CHARS) {
     body.append(highlighted(text.slice(0, PREVIEW_CHARS), q), '...');
     const btn = el('button', { class: 'btn btn-small no-print', text: `Show the rest (${fmt(text.length - PREVIEW_CHARS)} more characters)`, attrs: { type: 'button' } });
-    btn.addEventListener('click', () => {
+    btn.dataset.showRest = 'true';
+    btn.addEventListener('click', (e) => {
       body.replaceChildren(highlighted(text, q));
       btn.remove();
-      body.focus();
+      // Printing opens these by script. Only move focus when a person clicked.
+      if (e.isTrusted) body.focus();
     });
     body.tabIndex = -1;
     wrap.append(body, btn);
@@ -480,20 +536,33 @@ function textBlock(text: string, q: string, className = 'msg-text'): HTMLElement
 function detailsBlock(summary: string, b: Block, q: string, kindClass: string): HTMLDetailsElement {
   const d = el('details', { class: `block-details ${kindClass}${b.isError ? ' error' : ''}` });
   d.dataset.kind = b.kind === 'thinking' ? 'thinking' : 'tools';
-  d.append(el('summary', { text: summary }), el('div', { class: 'block-body' }, textBlock(b.text, q, b.kind === 'thinking' ? 'msg-text thinking-text' : 'msg-text code-text')));
+  d.append(el('summary', { text: summary }), el('div', { class: 'block-body' }, b.statusText ? el('p', { class: 'msg-note', text: b.statusText }) : null, textBlock(b.text, q, b.kind === 'thinking' ? 'msg-text thinking-text' : 'msg-text code-text')));
   // Open automatically when it contains a search match.
   if (q && b.text.toLowerCase().includes(q)) d.open = true;
   return d;
 }
 
+function toolUseLabel(b: Block): string {
+  const name = b.toolName ?? 'unknown';
+  return b.appName ? `Claude used ${b.appName}: ${name}` : `Claude used a tool: ${name}`;
+}
+
+function toolResultLabel(b: Block): string {
+  const name = b.toolName ? ` (${b.toolName})` : '';
+  if (b.isError) return `${b.appName ?? 'The tool'} reported a problem${name}`;
+  return `What ${b.appName ?? 'the tool'} sent back${name}`;
+}
+
 function renderBlock(b: Block, q: string): HTMLElement {
   switch (b.kind) {
     case 'thinking':
-      return detailsBlock("Claude's thinking", b, q, 'thinking');
+      return detailsBlock(b.isSummary ? "Summary of Claude's thinking" : "Claude's thinking", b, q, 'thinking');
     case 'tool_use':
-      return detailsBlock(`Claude used a tool: ${b.toolName ?? 'unknown'}`, b, q, 'tool');
+      return detailsBlock(toolUseLabel(b), b, q, 'tool');
     case 'tool_result':
-      return detailsBlock(b.isError ? 'The tool reported a problem' : `What the tool sent back${b.toolName ? ` (${b.toolName})` : ''}`, b, q, 'tool');
+      return detailsBlock(toolResultLabel(b), b, q, 'tool');
+    case 'notice':
+      return detailsBlock('Instructions added by the Claude app', b, q, 'tool');
     case 'image':
     case 'attachment':
     case 'other':
@@ -505,11 +574,13 @@ function renderBlock(b: Block, q: string): HTMLElement {
 
 function messageClass(m: Message, blocks: Block[]): string {
   if (m.role === 'system') return 'msg-system';
+  if (blocks.every((b) => b.kind === 'notice')) return 'msg-system';
   if (blocks.every((b) => b.kind === 'tool_result' || b.kind === 'tool_use')) return 'msg-tool';
   return m.role === 'user' ? 'msg-user' : 'msg-assistant';
 }
 
 function messageHeading(m: Message, blocks: Block[]): string {
+  if (blocks.every((b) => b.kind === 'notice')) return 'System note';
   if (m.role === 'user' && blocks.every((b) => b.kind === 'tool_result')) return 'Tool result';
   return speaker(m);
 }
@@ -551,7 +622,8 @@ function renderChat(focus = false) {
   );
 
   saveMd.addEventListener('click', () => {
-    const md = conversationToMarkdown(conv, { includeThinking: incThinking.checked, includeTools: incTools.checked });
+    // The saved file matches what is on screen: the same date range and the chosen parts.
+    const md = conversationToMarkdown(conv, { includeThinking: incThinking.checked, includeTools: incTools.checked, from: filters.from, to: filters.to });
     const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
     const a = el('a', { attrs: { href: url, download: fileNameFor(conv) } });
     document.body.append(a);
@@ -562,11 +634,25 @@ function renderChat(focus = false) {
   });
 
   const body = el('div', { class: 'messages' });
-  print.addEventListener('click', () => printConversation(body, incThinking.checked, incTools.checked));
+  print.addEventListener('click', () => {
+    const thinking = incThinking.checked;
+    const tools = incTools.checked;
+    // Print the whole conversation, not only the messages loaded so far.
+    if (visible.length > messageLimit) {
+      messageLimit = Number.MAX_SAFE_INTEGER;
+      renderChat();
+      $<HTMLInputElement>('inc-thinking').checked = thinking;
+      $<HTMLInputElement>('inc-tools').checked = tools;
+    }
+    printConversation($('chat').querySelector<HTMLElement>('.messages') ?? body, thinking, tools);
+  });
   expand.addEventListener('click', () => body.querySelectorAll('details').forEach((d) => (d.open = true)));
   collapse.addEventListener('click', () => body.querySelectorAll('details').forEach((d) => (d.open = false)));
 
-  const header = el('div', { class: 'chat-header' }, h2, meta, el('div', { class: 'btn-row chat-actions' }, back, saveMd, print, expand, collapse), options);
+  const summary = conv.summary
+    ? el('details', { class: 'block-details' }, el('summary', { text: 'Summary of this conversation, written by Claude' }), el('div', { class: 'block-body' }, textBlock(conv.summary, q)))
+    : null;
+  const header = el('div', { class: 'chat-header' }, h2, meta, summary, el('div', { class: 'btn-row chat-actions' }, back, saveMd, print, expand, collapse), options);
 
   let shown = 0;
   let hiddenByFilter = 0;
@@ -600,6 +686,7 @@ function renderChat(focus = false) {
   }
   if (shown === 0) footer.append(el('p', { class: 'empty', text: 'Nothing to show with the current filters. Try turning on more parts under "More filters".' }));
   else if (hiddenByFilter > 0) footer.append(el('p', { class: 'msg-note', text: `${plural(hiddenByFilter, 'message is', 'messages are')} hidden by your filters.` }));
+  if (conv.emptyMessages) footer.append(el('p', { class: 'msg-note', text: `${plural(conv.emptyMessages, 'reply was', 'replies were')} stopped or empty, so there is nothing to show for ${conv.emptyMessages === 1 ? 'it' : 'them'}.` }));
 
   chat.replaceChildren(header, body, footer);
   if (focus) {
@@ -609,6 +696,8 @@ function renderChat(focus = false) {
 }
 
 function printConversation(body: HTMLElement, thinking: boolean, tools: boolean) {
+  // Long text is cut short on screen. Open it all so the printout is complete.
+  body.querySelectorAll<HTMLButtonElement>('button[data-show-rest]').forEach((b) => b.click());
   const details = [...body.querySelectorAll<HTMLDetailsElement>('details')];
   const before = details.map((d) => d.open);
   for (const d of details) {
@@ -742,6 +831,9 @@ function renderSummary() {
       stat(s.perDay.length, s.perDay.length === 1 ? 'Day with messages' : 'Days with messages'),
     ),
   );
+  if (s.emptyReplies) {
+    nodes.push(el('p', { class: 'msg-note', text: `${plural(s.emptyReplies, 'reply was', 'replies were')} stopped or empty. ${s.emptyReplies === 1 ? 'It is' : 'They are'} not counted above.` }));
+  }
   if (s.firstDay && s.lastDay) {
     nodes.push(el('p', { text: `First message: ${dayLabel(s.firstDay, { dateStyle: 'long' })}. Last message: ${dayLabel(s.lastDay, { dateStyle: 'long' })}.` }));
   }
