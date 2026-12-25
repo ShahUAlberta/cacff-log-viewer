@@ -1,6 +1,8 @@
 import { makeFinder, normalizeQuery, visibleBlocks, type TypeFilter } from '../filters';
 import { fmt, formatDateTime, plural, t } from '../i18n';
+import { findHidden } from '../hiddenChars';
 import { conversationToMarkdown, speaker } from '../markdown';
+import { isAppResult, redactConversation, scanConversation, type Find, type FindKind, type ShareOptions } from '../redact';
 import type { Block, Conversation, Hit, Message, Source } from '../types';
 import { backend, currentQuery, filters, prefs, savePrefs, showBackendError, sourceLabel, state } from './app';
 import { $, announce, button, downloadText, el, renderText, safeFileName, type Finder } from './dom';
@@ -20,6 +22,21 @@ let listLimit = LIST_STEP;
 let messageLimit = MESSAGE_STEP;
 let showEarlier = false;
 let querySeq = 0;
+
+/** The "Check before you share" panel. Its choices last while one conversation is open. */
+const share = {
+  open: false,
+  includeThinking: true,
+  includeTools: true,
+  /** Results from connected apps often hold other people's information, so they are left out unless asked for. */
+  includeAppResults: false,
+  /** Extra words the person wants hidden, such as a name. */
+  words: '',
+  /** Finds the person chose to keep visible. Everything else that is found is hidden. */
+  keep: new Set<string>(),
+};
+/** While printing, a copy with personal details hidden is shown instead of the real conversation. */
+let printCopy: Conversation | null = null;
 
 const searchInput = () => $<HTMLInputElement>('search');
 const finder = (): Finder | undefined => (normalizeQuery(filters.query) ? makeFinder(filters.query, filters) : undefined);
@@ -81,6 +98,12 @@ export async function openConversation(id: string): Promise<void> {
   selectedId = id;
   messageLimit = MESSAGE_STEP;
   showEarlier = false;
+  share.open = false;
+  share.words = '';
+  share.keep.clear();
+  share.includeThinking = filters.types.thinking;
+  share.includeTools = filters.types.tools;
+  share.includeAppResults = false;
   $('conv-list')
     .querySelectorAll<HTMLElement>('.conv-item')
     .forEach((x) => (x.dataset.id === id ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')));
@@ -151,6 +174,7 @@ function detailsBlock(summary: string, b: Block, find: Finder | undefined, kindC
   d.dataset.kind = b.kind === 'thinking' ? 'thinking' : 'tools';
   const body = el('div', { class: 'block-body' }, b.statusText ? el('p', { class: 'msg-note', text: b.statusText }) : null, textBlock(b.text, find, b.kind === 'thinking' ? 'msg-text thinking-text' : 'msg-text code-text'));
   d.append(el('summary', { text: summary }), body);
+  if (isAppResult(b)) body.prepend(el('p', { class: 'msg-note app-note', text: t("This came from a connected app. It may hold other people's information.") }));
   if (b.cut) {
     // Long tool results are shortened to save memory. The rest is still in the file.
     const more = button(t('Show the full result ({n} more characters)', { n: fmt(b.cut) }), async () => {
@@ -231,13 +255,144 @@ function runStatusText(status: string): string {
   return t('Run status: {status}', { status });
 }
 
+/* ---------- Hidden characters ---------- */
+
+let hiddenCache: { conv: Conversation; count: number } | null = null;
+
+function countHidden(conv: Conversation): number {
+  if (hiddenCache?.conv === conv) return hiddenCache.count;
+  let count = findHidden(conv.title).length;
+  for (const m of conv.messages) for (const b of m.blocks) count += findHidden(b.text).length + (b.detail ? findHidden(b.detail).length : 0);
+  hiddenCache = { conv, count };
+  return count;
+}
+
+/* ---------- Check before you share ---------- */
+
+function kindLabel(kind: FindKind): string {
+  switch (kind) {
+    case 'sin':
+      return t('Social Insurance Number');
+    case 'card':
+      return t('Card number');
+    case 'phone':
+      return t('Phone number');
+    case 'email':
+      return t('Email address');
+    case 'postal':
+      return t('Postal code');
+    case 'health':
+      return t('Health card number');
+    case 'secret':
+      return t('Password or key');
+    default:
+      return t('Word you chose');
+  }
+}
+
+const hiddenLabel = (kind: FindKind) => t('[{what} hidden]', { what: kindLabel(kind) });
+const appNote = (app: string) => t("[A result from {app} was left out. It may hold other people's information.]", { app });
+const shareWords = () => share.words.split(',').map((w) => w.trim()).filter(Boolean);
+const shareOptions = (): ShareOptions => ({ includeThinking: share.includeThinking, includeTools: share.includeTools, includeAppResults: share.includeAppResults, includeEarlier: showEarlier });
+
+/** A copy of the conversation with the chosen details hidden. The conversation in memory is not changed. */
+function safeCopy(conv: Conversation, finds: Find[]): Conversation {
+  const hide = new Set(finds.filter((f) => !share.keep.has(f.key)).map((f) => f.key));
+  return redactConversation(conv, hide, shareOptions(), hiddenLabel, appNote, shareWords());
+}
+
+function sharePanel(conv: Conversation): HTMLElement {
+  const finds = scanConversation(conv, shareOptions(), shareWords());
+  const redraw = (focusId?: string) => {
+    renderChat();
+    if (focusId) $(focusId)?.focus();
+  };
+  const option = (id: string, label: string, key: 'includeThinking' | 'includeTools' | 'includeAppResults') => {
+    const box = el('input', { attrs: { type: 'checkbox', id } });
+    box.checked = share[key];
+    box.addEventListener('change', () => {
+      share[key] = box.checked;
+      redraw(id);
+    });
+    return el('label', { class: 'check', attrs: { for: id } }, box, label);
+  };
+  const hasAppResults = conv.messages.some((m) => m.blocks.some(isAppResult));
+  const include = el(
+    'fieldset',
+    { class: 'types' },
+    el('legend', { text: t('What to include') }),
+    option('inc-thinking', t("Claude's thinking"), 'includeThinking'),
+    option('inc-tools', t('Tools Claude used'), 'includeTools'),
+    hasAppResults ? option('inc-apps', t("Results from connected apps. They may hold other people's information."), 'includeAppResults') : null,
+  );
+
+  const list = el('ul', { class: 'find-list' });
+  finds.forEach((f, i) => {
+    const id = `find-${i}`;
+    const box = el('input', { attrs: { type: 'checkbox', id } });
+    box.checked = !share.keep.has(f.key);
+    box.addEventListener('change', () => {
+      if (box.checked) share.keep.delete(f.key);
+      else share.keep.add(f.key);
+    });
+    const times = f.count > 1 ? ` · ${t('appears {n} times', { n: fmt(f.count) })}` : '';
+    list.append(el('li', {}, el('label', { class: 'check', attrs: { for: id } }, box, el('span', {}, el('strong', { text: `${t('Hide')}: ${kindLabel(f.kind)}` }), ` ${f.value}${times}`)), el('p', { class: 'msg-note find-context', text: f.context })));
+  });
+  const found = finds.length
+    ? el('div', {}, el('p', {}, el('strong', { text: finds.length === 1 ? t('This check found 1 personal detail.') : t('This check found {n} personal details.', { n: fmt(finds.length) }) }), ' ', t('Each ticked item will be replaced with a note such as [Phone number hidden].')), list)
+    : el('p', { text: t('This check did not find any personal details.') });
+
+  const words = el('input', { attrs: { type: 'text', id: 'share-words', autocomplete: 'off', spellcheck: 'false' } });
+  words.value = share.words;
+  const applyWords = () => {
+    share.words = words.value;
+    redraw('share-words');
+  };
+  words.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyWords();
+    }
+  });
+  const wordsField = el('div', { class: 'field' }, el('label', { text: t('Other words to hide, such as your name or your street. Put a comma between them.'), attrs: { for: 'share-words' } }), words, button(t('Look for these words'), applyWords));
+
+  const save = button(
+    t('Save as a text file now'),
+    () => {
+      const md = conversationToMarkdown(safeCopy(conv, finds), { includeThinking: share.includeThinking, includeTools: share.includeTools, includeEarlier: showEarlier, from: filters.from, to: filters.to });
+      downloadText(safeFileName(conv.title, 'md'), md, 'text/markdown');
+      announce(t('The text file was saved to your downloads.'));
+    },
+    'btn btn-primary',
+  );
+  const print = button(t('Print or save as PDF now'), () => printConversation(safeCopy(conv, finds)), 'btn');
+  const close = button(t('Close this check'), () => {
+    share.open = false;
+    renderChat();
+    $('chat-title')?.focus();
+  });
+
+  return el(
+    'section',
+    { class: 'share-panel no-print', attrs: { id: 'share-panel', tabindex: '-1', 'aria-labelledby': 'share-title' } },
+    el('h3', { text: t('Check before you share'), attrs: { id: 'share-title' } }),
+    el('p', { text: t('A saved or printed copy can be read by anyone you give it to. Look at what is in it first.') }),
+    include,
+    found,
+    wordsField,
+    el('p', { class: 'notice warn', text: t('This check can miss things, above all names and addresses. Read the copy before you share it.') }),
+    el('div', { class: 'btn-row' }, save, print, close),
+  );
+}
+
 export function renderChat(focus = false): void {
   const chat = $('chat');
-  const conv = current && current.id === selectedId ? current : null;
-  if (!conv) {
+  const real = current && current.id === selectedId ? current : null;
+  if (!real) {
     chat.replaceChildren(el('p', { class: 'empty', text: t('Choose a conversation from the list to read it.') }));
     return;
   }
+  const conv = printCopy ?? real;
   const find = finder();
 
   const h2 = el('h2', { attrs: { tabindex: '-1', id: 'chat-title' } }, renderText(conv.title, find));
@@ -248,31 +403,21 @@ export function renderChat(focus = false): void {
   if (conv.updatedAt) meta.append(el('li', { text: t('Last message: {when}', { when: formatDateTime(conv.updatedAt) }) }));
   if (conv.runStatus) meta.append(el('li', { class: conv.runStatus === 'failed' ? 'run-failed' : '', text: runStatusText(conv.runStatus) }));
 
-  const incThinking = el('input', { attrs: { type: 'checkbox', id: 'inc-thinking' } });
-  incThinking.checked = filters.types.thinking;
-  const incTools = el('input', { attrs: { type: 'checkbox', id: 'inc-tools' } });
-  incTools.checked = filters.types.tools;
-  const options = el(
-    'div',
-    { class: 'export-options' },
-    el('label', { class: 'check', attrs: { for: 'inc-thinking' } }, incThinking, t("Include Claude's thinking when saving")),
-    el('label', { class: 'check', attrs: { for: 'inc-tools' } }, incTools, t('Include tools Claude used when saving')),
-  );
-
   const back = button(t('Back to the list'), () => {
     const cur = $('conv-list').querySelector<HTMLElement>('[aria-current="true"]');
     (cur ?? searchInput()).focus();
   });
-  const saveMd = button(t('Save as a text file (Markdown)'), async () => {
-    const includeThinking = incThinking.checked;
-    const includeTools = incTools.checked;
-    // A saved file should be complete, so shortened tool results are read in full first.
-    if (includeTools) await loadFullConversation();
-    // The saved file matches what is on screen: the same date range and the chosen parts.
-    const md = conversationToMarkdown(current ?? conv, { includeThinking, includeTools, includeEarlier: showEarlier, from: filters.from, to: filters.to });
-    downloadText(safeFileName(conv.title, 'md'), md, 'text/markdown');
-    announce(t('The text file was saved to your downloads.'));
-  });
+  // Saving and printing both go through the privacy check first.
+  const openShare = async () => {
+    await loadFullConversation();
+    share.open = true;
+    renderChat();
+    const panel = $('share-panel');
+    panel.focus();
+    panel.scrollIntoView({ block: 'nearest' });
+  };
+  const saveMd = button(t('Save as a text file'), () => void openShare());
+  const print = button(t('Print or save as PDF'), () => void openShare());
 
   const body = el('div', { class: 'messages' });
   const visible: { m: Message; blocks: Block[] }[] = [];
@@ -288,20 +433,6 @@ export function renderChat(focus = false): void {
     else hiddenByFilter++;
   }
 
-  const print = button(t('Print or save as PDF'), async () => {
-    const thinking = incThinking.checked;
-    const tools = incTools.checked;
-    const wasFull = currentIsFull;
-    if (tools) await loadFullConversation();
-    // Print the whole conversation, not only the messages loaded so far.
-    if (visible.length > messageLimit || currentIsFull !== wasFull) {
-      messageLimit = Number.MAX_SAFE_INTEGER;
-      renderChat();
-      $<HTMLInputElement>('inc-thinking').checked = thinking;
-      $<HTMLInputElement>('inc-tools').checked = tools;
-    }
-    printConversation($('chat').querySelector<HTMLElement>('.messages') ?? body, thinking, tools);
-  });
   const expand = button(t('Open all hidden parts'), () => body.querySelectorAll('details').forEach((d) => (d.open = true)));
   const collapse = button(t('Close all hidden parts'), () => body.querySelectorAll('details').forEach((d) => (d.open = false)));
   const actions = el('div', { class: 'btn-row chat-actions' }, back, saveMd, print, expand, collapse);
@@ -309,7 +440,7 @@ export function renderChat(focus = false): void {
     actions.append(
       button(t('Save as JSON'), async () => {
         await loadFullConversation();
-        downloadText(safeFileName(conv.title, 'json'), JSON.stringify(current ?? conv, null, 2), 'application/json');
+        downloadText(safeFileName(real.title, 'json'), JSON.stringify(current ?? real, null, 2), 'application/json');
         announce(t('The JSON file was saved to your downloads.'));
       }),
     );
@@ -318,7 +449,20 @@ export function renderChat(focus = false): void {
   const summary = conv.summary
     ? el('details', { class: 'block-details' }, el('summary', { text: t('Summary of this conversation, written by Claude') }), el('div', { class: 'block-body' }, textBlock(conv.summary, find)))
     : null;
-  const header = el('div', { class: 'chat-header' }, h2, meta, summary, actions, options);
+  const hiddenCount = countHidden(real);
+  const hiddenNote = hiddenCount
+    ? el('p', { class: 'notice warn', text: (hiddenCount === 1 ? t('This conversation has 1 hidden character.') : t('This conversation has {n} hidden characters.', { n: fmt(hiddenCount) })) + ' ' + t('Hidden characters can make text read differently from what is really stored. They are shown as small marked boxes like [U+202E].') })
+    : null;
+  // After printing, the copy with details hidden stays on screen until the person goes back.
+  const copyBanner = printCopy
+    ? el(
+        'div',
+        { class: 'notice no-print', attrs: { id: 'copy-banner', tabindex: '-1' } },
+        el('p', {}, el('strong', { text: t('You are looking at the copy that is printed.') }), ' ', t('The details you chose are hidden in it. Nothing in your file has changed.')),
+        button(t('Go back to the full conversation'), () => restoreAfterPrint(), 'btn'),
+      )
+    : null;
+  const header = el('div', { class: 'chat-header' }, h2, meta, copyBanner, hiddenNote, summary, printCopy ? null : actions, share.open && !printCopy ? sharePanel(real) : null);
 
   if (earlier > 0) {
     const toggle = button(showEarlier ? t('Hide earlier versions') : t('Show earlier versions ({n})', { n: fmt(earlier) }), () => {
@@ -378,25 +522,39 @@ export function renderChat(focus = false): void {
   }
 }
 
-function printConversation(body: HTMLElement, thinking: boolean, tools: boolean) {
-  // Long text is cut short on screen. Open it all so the printout is complete.
-  body.querySelectorAll<HTMLButtonElement>('button[data-show-rest]').forEach((b) => b.click());
-  const details = [...body.querySelectorAll<HTMLDetailsElement>('details')];
-  const before = details.map((d) => d.open);
-  for (const d of details) {
-    const include = d.dataset.kind === 'thinking' ? thinking : tools;
-    d.open = include;
-    d.classList.toggle('no-print', !include);
+/**
+ * Prints a copy of the conversation with personal details hidden.
+ * The copy is drawn on screen in place of the real conversation, then printed.
+ */
+let limitBeforePrint = MESSAGE_STEP;
+
+function printConversation(copy: Conversation) {
+  printCopy = copy;
+  limitBeforePrint = messageLimit;
+  // Print the whole conversation, not only the messages loaded so far.
+  messageLimit = Number.MAX_SAFE_INTEGER;
+  renderChat();
+  const body = $('chat').querySelector<HTMLElement>('.messages');
+  if (body) {
+    // Long text is cut short on screen. Open it all so the printout is complete.
+    body.querySelectorAll<HTMLButtonElement>('button[data-show-rest]').forEach((b) => b.click());
+    for (const d of body.querySelectorAll<HTMLDetailsElement>('details')) {
+      const include = d.dataset.kind === 'thinking' ? share.includeThinking : share.includeTools;
+      d.open = include;
+      d.classList.toggle('no-print', !include);
+    }
   }
-  const restore = () => {
-    details.forEach((d, i) => {
-      d.open = before[i];
-      d.classList.remove('no-print');
-    });
-    window.removeEventListener('afterprint', restore);
-  };
-  window.addEventListener('afterprint', restore);
   window.print();
+  // The copy stays on screen. Some browsers print a moment after this line, so the real
+  // conversation is only put back when the person asks for it. That way the printout can never show hidden details.
+  $('copy-banner')?.focus();
+}
+
+function restoreAfterPrint() {
+  printCopy = null;
+  messageLimit = limitBeforePrint;
+  renderChat();
+  $('share-panel')?.focus();
 }
 
 /* ---------- Search, filters and keyboard ---------- */

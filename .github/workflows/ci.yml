@@ -33,7 +33,7 @@ jobs:
         run: npm run test:memory
       - run: npm run build
       - name: Show the SHA-256 hash of the offline copy
-        run: sha256sum dist/cacff-log-viewer.html
+        run: sha256sum dist/cacff-log-viewer.html dist/verify.html
       - name: Keep the offline single-file copy
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

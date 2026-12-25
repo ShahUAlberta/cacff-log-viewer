@@ -1,6 +1,7 @@
 import { createBackend } from '../backend';
 import { ALL_TYPES, type Filters, type TypeFilter } from '../filters';
 import { t, type Lang } from '../i18n';
+import { sourceName } from '../markdown';
 import type { Query } from '../store';
 import type { ConversationInfo, Source } from '../types';
 import { announce } from './dom';
@@ -90,20 +91,7 @@ export const nav = {
   showSource: (_source: Source | undefined): void => {},
 };
 
-export function sourceLabel(source: Source): string {
-  switch (source) {
-    case 'claude-code':
-      return t('Claude Code');
-    case 'claude-cloud':
-      return t('Claude Code in the cloud');
-    case 'claude-design':
-      return t('Claude Design');
-    case 'chatgpt':
-      return t('ChatGPT');
-    default:
-      return t('Claude website');
-  }
-}
+export const sourceLabel = (source: Source): string => sourceName(source);
 
 /** Shown when the background worker stops answering, which usually means the device ran out of memory. */
 export function showBackendError(err: unknown): void {

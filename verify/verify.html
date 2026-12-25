@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <!--CSP-->
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Is this the real file? · CACFF Claude Log Viewer</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #fff; --text: #14181f; --muted: #4a5361; --accent: #0b4f9c; --ok: #0a6b2d; --bad: #a3180f; --border: #5b6573; --focus: #b45f06; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #10151c; --text: #f2f5f9; --muted: #b9c2cf; --accent: #8cc0ff; --ok: #7be39b; --bad: #ff9a90; --border: #9aa6b5; --focus: #ffd23f; } }
+      * { box-sizing: border-box; }
+      html { font-size: 125%; }
+      body { margin: 0; padding: 1.5rem; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.5; background: var(--bg); color: var(--text); max-width: 46rem; margin-inline: auto; }
+      h1 { font-size: 1.6rem; line-height: 1.2; }
+      .fr { color: var(--muted); }
+      .drop { border: 4px dashed var(--border); border-radius: 12px; padding: 1.5rem; text-align: center; margin: 1.5rem 0; }
+      .drop.dragging { border-color: var(--accent); }
+      button { font: inherit; font-weight: 700; padding: 0.7rem 1.5rem; min-height: 56px; border-radius: 10px; border: 2px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer; }
+      button:focus-visible, #result:focus { outline: 4px solid var(--focus); outline-offset: 3px; }
+      #result { border: 4px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; margin: 1.5rem 0; }
+      #result.ok { border-color: var(--ok); }
+      #result.bad { border-color: var(--bad); }
+      #verdict { font-size: 1.5rem; font-weight: 800; margin: 0 0 0.5rem; }
+      .ok #verdict { color: var(--ok); }
+      .bad #verdict { color: var(--bad); }
+      code { font-family: ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; font-size: 0.9em; }
+      .short { font-size: 1.6rem; font-weight: 800; letter-spacing: 0.08em; }
+      .hidden-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Is this the real file?</h1>
+      <p class="fr" lang="fr-CA">Est-ce le vrai fichier?</p>
+      <p>This page checks a copy of the <strong>CACFF Claude Log Viewer, version __VERSION__</strong>. It tells you if the copy is exactly the file that Canadians Against Cyber Fraud Foundation built.</p>
+      <p class="fr" lang="fr-CA">Cette page vérifie une copie du <strong>CACFF Claude Log Viewer, version __VERSION__</strong>. Elle vous dit si la copie est exactement le fichier produit par la fondation.</p>
+      <p>Your file stays on your device. This page cannot connect to the internet.</p>
+      <p class="fr" lang="fr-CA">Votre fichier reste sur votre appareil. Cette page ne peut pas se connecter à Internet.</p>
+
+      <div id="drop" class="drop">
+        <p><strong>Drag the file <code>cacff-log-viewer.html</code> here</strong><br /><span class="fr" lang="fr-CA">Glissez le fichier <code>cacff-log-viewer.html</code> ici</span></p>
+        <p>or <span class="fr" lang="fr-CA">/ ou</span></p>
+        <button type="button" id="choose">Choose the file <span lang="fr-CA">/ Choisir le fichier</span></button>
+        <input type="file" id="file" class="hidden-input" tabindex="-1" aria-hidden="true" accept=".html,.htm,text/html" />
+      </div>
+
+      <div id="result" role="status" aria-live="polite" tabindex="-1" hidden>
+        <p id="verdict"></p>
+        <p id="verdict-fr" class="fr" lang="fr-CA"></p>
+        <p id="advice"></p>
+        <p id="advice-fr" class="fr" lang="fr-CA"></p>
+        <p>First 8 characters of the fingerprint <span class="fr" lang="fr-CA">/ 8 premiers caractères de l'empreinte</span>:<br /><span class="short" id="short"></span></p>
+        <p>Full fingerprint (SHA-256) <span class="fr" lang="fr-CA">/ Empreinte complète</span>:<br /><code id="full"></code></p>
+      </div>
+
+      <h2>What this check means</h2>
+      <p>A fingerprint is a short code worked out from every letter in a file. If one letter changes, the fingerprint changes. Version __VERSION__ has this fingerprint:</p>
+      <p><code id="expected">__SHA256__</code></p>
+      <p>Get this checker from a different place than the viewer itself, for example from your library or from a CACFF workshop handout. A bad copy of the viewer could come with a bad copy of this checker.</p>
+      <p class="fr" lang="fr-CA">Une empreinte est un court code calculé à partir de chaque lettre d'un fichier. Si une seule lettre change, l'empreinte change. Obtenez ce vérificateur d'un autre endroit que la visionneuse elle-même, par exemple de votre bibliothèque ou d'un document remis à un atelier de la fondation.</p>
+    </main>
+    <script>
+      /*SHA256_JS*/
+      (function () {
+        var EXPECTED = '__SHA256__';
+        var VERSION = '__VERSION__';
+        var $ = function (id) { return document.getElementById(id); };
+        function show(hash) {
+          var ok = hash === EXPECTED;
+          var box = $('result');
+          box.className = ok ? 'ok' : 'bad';
+          $('verdict').textContent = ok ? 'Yes. This is the real file, version ' + VERSION + '.' : 'No. This file is not the same as version ' + VERSION + '.';
+          $('verdict-fr').textContent = ok ? 'Oui. C\u2019est le vrai fichier, version ' + VERSION + '.' : 'Non. Ce fichier n\u2019est pas identique \u00e0 la version ' + VERSION + '.';
+          $('advice').textContent = ok ? 'You can use it.' : 'It may be another version, or it may have been changed. Do not open your conversations with it. Get a fresh copy from CACFF.';
+          $('advice-fr').textContent = ok ? 'Vous pouvez l\u2019utiliser.' : 'Il peut s\u2019agir d\u2019une autre version, ou le fichier a pu \u00eatre modifi\u00e9. N\u2019ouvrez pas vos conversations avec ce fichier. Obtenez une nouvelle copie aupr\u00e8s de la fondation.';
+          $('short').textContent = hash.slice(0, 8);
+          $('full').textContent = hash;
+          box.hidden = false;
+          box.focus();
+        }
+        function check(file) {
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () { show(sha256Hex(new Uint8Array(reader.result))); };
+          reader.readAsArrayBuffer(file);
+        }
+        $('choose').addEventListener('click', function () { $('file').click(); });
+        $('file').addEventListener('change', function () { check($('file').files[0]); $('file').value = ''; });
+        window.addEventListener('dragover', function (e) { e.preventDefault(); $('drop').classList.add('dragging'); });
+        window.addEventListener('dragleave', function () { $('drop').classList.remove('dragging'); });
+        window.addEventListener('drop', function (e) { e.preventDefault(); $('drop').classList.remove('dragging'); check(e.dataTransfer && e.dataTransfer.files[0]); });
+      })();
+    </script>
+  </body>
+</html>

@@ -10,6 +10,7 @@ It is made by [Canadians Against Cyber Fraud Foundation (CACFF)](#about-cacff).
 - **Your file stays on your device.** It is read only by the web page, inside your own browser.
 - **Nothing is uploaded.** There is no server. There is no account.
 - **The page cannot connect to the internet.** A strict security rule (a Content Security Policy with `connect-src 'none'`) blocks every network request.
+- **Text from your files can never run as code.** It is always shown as plain text, and the browser enforces this too (Trusted Types).
 - **No tracking.** No analytics, no cookies, no ads, no outside fonts or scripts.
 - **Nothing from your files is saved.** Close the page and your conversations are gone from it.
 - **Only your display choices are saved.** Text size, colours and which parts of a message to show are kept in your browser. Search words and dates are not saved.
@@ -30,6 +31,8 @@ You do not have to trust us on this. The code is open. The build check in `scrip
 - Keeps private parts private. Memory, shared items and sign-ins are shown only on their own screens. They are never searched, never counted in the Summary and never printed. Links, email addresses, phone numbers and account numbers in the export are not kept at all.
 - Shows the final version of a chat when messages were edited or tried again. A button shows the earlier versions.
 - Lists the web pages Claude cited, as plain text. They are not links, on purpose.
+- Has a **Check before you share** step before saving or printing. It finds Social Insurance Numbers, card numbers, phone numbers, email addresses, postal codes, health card numbers and passwords, and replaces the ones you choose with a note. Results from connected apps are left out unless you ask. The check can miss things, and the tool says so.
+- Shows hidden characters (the kind used to disguise file names or hide instructions) as marked boxes.
 - Has advanced tools for technical users, off by default: exact search, filters by app and tool, saving as JSON, and keyboard shortcuts.
 - Shows each conversation as an easy-to-read chat with dates and times.
 - Hides Claude's thinking and tool details until you click to open them. When an export only has a summary of the thinking, it shows the summary.
@@ -70,6 +73,10 @@ shasum -a 256 cacff-log-viewer.html
 # Windows (PowerShell)
 Get-FileHash cacff-log-viewer.html -Algorithm SHA256
 ```
+
+### Check it without the command line
+
+Each release also has a small second page, `verify.html`. Open it and drag your copy of the viewer onto it. It says in large words whether your copy is exactly the file we built, and shows the first 8 characters of the fingerprint. It works offline. Get it from a different place than the viewer itself, for example from a library or a CACFF workshop handout.
 
 Each release file also has a build attestation. It proves the file was built by this repository's GitHub Actions workflow:
 
@@ -149,6 +156,10 @@ The GitHub Actions workflow runs the tests and the build on every push and pull 
 On the `main` branch it also deploys the site to GitHub Pages.
 
 To publish a release, update the version in `package.json` and `CHANGELOG.md`, then push a tag such as `v0.2.0`. The release workflow builds the file, records its SHA-256 hash, signs a build attestation and creates the GitHub Release.
+
+## How the project is run
+
+See [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Reporting a security problem
 

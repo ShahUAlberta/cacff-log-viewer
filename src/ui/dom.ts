@@ -1,4 +1,5 @@
-import { fmt } from '../i18n';
+import { findHidden } from '../hiddenChars';
+import { fmt, t } from '../i18n';
 
 /** Small helpers for building the page. Text is always set as text, never as HTML. */
 
@@ -40,6 +41,23 @@ export type Finder = (text: string | undefined) => [number, number][];
  */
 export function renderText(text: string, find?: Finder): DocumentFragment {
   const frag = document.createDocumentFragment();
+  // Hidden characters are shown as small marked boxes, so text cannot read differently from what is stored.
+  const hidden = findHidden(text);
+  if (hidden.length === 0) {
+    appendHighlighted(frag, text, find);
+    return frag;
+  }
+  let pos = 0;
+  for (const h of hidden) {
+    if (h.index > pos) appendHighlighted(frag, text.slice(pos, h.index), find);
+    frag.append(el('span', { class: 'hidden-char', text: `[${h.code}]`, attrs: { title: t('Hidden character: {name}', { name: t(h.name) }) } }));
+    pos = h.index + h.length;
+  }
+  if (pos < text.length) appendHighlighted(frag, text.slice(pos), find);
+  return frag;
+}
+
+function appendHighlighted(frag: DocumentFragment, text: string, find?: Finder): void {
   const matches = find ? find(text) : [];
   let pos = 0;
   for (const [start, length] of matches) {
@@ -48,7 +66,6 @@ export function renderText(text: string, find?: Finder): DocumentFragment {
     pos = start + length;
   }
   if (pos < text.length) frag.append(text.slice(pos));
-  return frag;
 }
 
 export function table(headers: string[], rows: (string | number)[][], numericCols: number[] = []): HTMLTableElement {

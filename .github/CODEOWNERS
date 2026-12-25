@@ -1,0 +1,11 @@
+# The maintainer reviews every change.
+*                           @ShahUAlberta
+
+# These files protect the "nothing leaves your device" promise. Add a second reviewer here as soon as there is one.
+/scripts/check-build.mjs    @ShahUAlberta
+/.github/workflows/         @ShahUAlberta
+/src/trusted.ts             @ShahUAlberta
+/src/worker.ts              @ShahUAlberta
+/src/backend.ts             @ShahUAlberta
+/package.json               @ShahUAlberta
+/package-lock.json          @ShahUAlberta

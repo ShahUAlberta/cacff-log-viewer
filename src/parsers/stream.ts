@@ -407,6 +407,8 @@ class ZipSink implements Sink {
       return;
     }
     const n = f.name.toLowerCase();
+    // A file name longer than this is not a real export file.
+    if (n.length > 1024) return;
     if (n.startsWith('__macosx/') || !(n.endsWith('.json') || n.endsWith('.jsonl'))) return;
     this.wanted++;
     const label = `${this.fileName} › ${f.name}`;

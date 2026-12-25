@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.5.0: Privacy checks
+
+**New**
+
+- **Check before you share.** Saving and printing now start with a privacy check. It finds Social Insurance Numbers and card numbers (with the Luhn check), phone numbers, email addresses, Canadian postal codes, health card numbers, and passwords or keys. Each ticked item is replaced with a note such as `[Phone number hidden]`. You can add your own words to hide, such as a name.
+- Results from connected apps (email, calendar, files) are left out of saved and printed copies unless you ask for them. On screen they are marked "may hold other people's information".
+- After printing, the copy with details hidden stays on screen until you go back. A printout can never show a detail you chose to hide.
+- **Hidden characters are shown.** Direction controls, zero-width characters, terminal codes and invisible tag characters appear as marked boxes such as `[U+202E]`, on screen and in saved files. Emoji and languages that need joiners are left alone.
+- **"Is this the real file?" checker** (`verify.html`). Drag a copy of the viewer onto it. It says in large words, in English and French, whether the copy is exactly the released file. It works offline.
+- `GOVERNANCE.md` and `CODEOWNERS`.
+
+**Safer**
+
+- **Trusted Types are enforced.** The browser refuses raw HTML and any script address other than the page's own background worker.
+- Saved Markdown writes anything that looks like an HTML tag as text, so another program cannot run it.
+- Web addresses in saved files are written as code, so they do not become links.
+- Zip entries with very long names are ignored.
+
+**Measured**
+
+- On our own made-up test set of 37 English and French cases, the personal-detail check found every item and raised no false alarm. This is a small set. It is not a claim about real conversations. Names and street addresses are not detected.
+
+
 ## v0.4.0: All your Claude activity
 
 **New**
