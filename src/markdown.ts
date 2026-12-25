@@ -1,6 +1,6 @@
 import { inDateRange } from './filters';
 import { showHidden } from './hiddenChars';
-import { formatDateTime, t } from './i18n';
+import { formatDateTime, k, labelled, t } from './i18n';
 import type { Block, Conversation, Message, Source } from './types';
 
 export interface ExportOptions {
@@ -39,9 +39,9 @@ function quote(text: string): string {
 
 /** The English name of who is speaking. Pass it through t() to show it. */
 export function speaker(m: Message): string {
-  if (m.role === 'user') return 'You';
-  if (m.role === 'assistant') return 'Claude';
-  return 'System note';
+  if (m.role === 'user') return k('You');
+  if (m.role === 'assistant') return k('Claude');
+  return k('System note');
 }
 
 export function sourceName(source: Source): string {
@@ -62,7 +62,7 @@ export function sourceName(source: Source): string {
 function blockToMarkdown(b: Block, o: ExportOptions): string | null {
   switch (b.kind) {
     case 'thinking':
-      return o.includeThinking ? `**${b.isSummary ? t("Summary of Claude's thinking") : t("Claude's thinking")}:**\n\n${quote(b.text)}` : null;
+      return o.includeThinking ? `**${labelled(b.isSummary ? t("Summary of Claude's thinking") : t("Claude's thinking"))}**\n\n${quote(b.text)}` : null;
     case 'tool_use': {
       const name = safeMarkdown(b.toolName ?? t('unknown'));
       const title = b.appName ? t('Claude used {app}: {tool}', { app: safeMarkdown(b.appName), tool: name }) : t('Claude used a tool: {tool}', { tool: name });
@@ -70,10 +70,10 @@ function blockToMarkdown(b: Block, o: ExportOptions): string | null {
     }
     case 'tool_result': {
       const from = b.toolName ? t('Tool result from {tool}', { tool: safeMarkdown(b.toolName) }) : t('Tool result');
-      return o.includeTools ? `**${from}${b.isError ? ` (${t('error')})` : ''}:**\n\n${fence(b.text)}` : null;
+      return o.includeTools ? `**${labelled(`${from}${b.isError ? ` (${t('error')})` : ''}`)}**\n\n${fence(b.text)}` : null;
     }
     case 'notice':
-      return o.includeTools ? `**${t('Instructions added by the Claude app')}:**\n\n${quote(b.text)}` : null;
+      return o.includeTools ? `**${labelled(t('Instructions added by the Claude app'))}**\n\n${quote(b.text)}` : null;
     case 'attachment': {
       const note = safeMarkdown(b.text);
       return b.detail && o.includeTools ? `${note}\n\n${fence(b.detail)}` : note;
@@ -82,7 +82,7 @@ function blockToMarkdown(b: Block, o: ExportOptions): string | null {
       let out = safeMarkdown(b.text);
       if (b.sources?.length) {
         // Web addresses go in code marks, so they stay plain text and are not turned into links.
-        out += `\n\n**${t('Web pages Claude cited')}:**\n\n${b.sources.map((s) => `- ${s.title ? `${safeMarkdown(s.title)}: ` : ''}\`${showHidden(s.url).replace(/`/g, '')}\``).join('\n')}`;
+        out += `\n\n**${labelled(t('Web pages Claude cited'))}**\n\n${b.sources.map((s) => `- ${s.title ? `${safeMarkdown(s.title)}: ` : ''}\`${showHidden(s.url).replace(/`/g, '')}\``).join('\n')}`;
       }
       return out;
     }
@@ -92,7 +92,7 @@ function blockToMarkdown(b: Block, o: ExportOptions): string | null {
 /** Turns one conversation into a Markdown document. */
 export function conversationToMarkdown(c: Conversation, o: ExportOptions): string {
   const lines: string[] = [`# ${safeMarkdown(c.title)}`, ''];
-  lines.push(`- ${t('Source')}: ${sourceName(c.source)}`);
+  lines.push(`- ${labelled(t('Source'), sourceName(c.source))}`);
   if (c.project) lines.push(`- ${t('Folder: {folder}', { folder: safeMarkdown(c.project) })}`);
   if (c.startedAt) lines.push(`- ${t('Started: {when}', { when: formatDateTime(c.startedAt) })}`);
   if (c.updatedAt) lines.push(`- ${t('Last message: {when}', { when: formatDateTime(c.updatedAt) })}`);

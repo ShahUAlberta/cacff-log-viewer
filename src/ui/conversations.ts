@@ -1,10 +1,11 @@
 import { makeFinder, normalizeQuery, visibleBlocks, type TypeFilter } from '../filters';
-import { fmt, formatDateTime, plural, t } from '../i18n';
+import { fmt, formatDateTime, labelled, plural, t } from '../i18n';
 import { findHidden } from '../hiddenChars';
 import { conversationToMarkdown, speaker } from '../markdown';
 import { isAppResult, redactConversation, scanConversation, type Find, type FindKind, type ShareOptions } from '../redact';
 import type { Block, Conversation, Hit, Message, Source } from '../types';
 import { backend, currentQuery, filters, prefs, savePrefs, showBackendError, sourceLabel, state } from './app';
+import { activityPanel, aiButton, readAloudButton, reportScreen, signsPanel, stopReading } from './safety';
 import { $, announce, button, downloadText, el, renderText, safeFileName, type Finder } from './dom';
 
 /** The Conversations screen: search and filters, the list, and one open conversation. */
@@ -35,6 +36,8 @@ const share = {
   /** Finds the person chose to keep visible. Everything else that is found is hidden. */
   keep: new Set<string>(),
 };
+/** True while the "Help me report this" screen is shown in place of the messages. */
+let reportOpen = false;
 /** While printing, a copy with personal details hidden is shown instead of the real conversation. */
 let printCopy: Conversation | null = null;
 
@@ -98,6 +101,9 @@ export async function openConversation(id: string): Promise<void> {
   selectedId = id;
   messageLimit = MESSAGE_STEP;
   showEarlier = false;
+  reportOpen = false;
+  printCopy = null;
+  stopReading();
   share.open = false;
   share.words = '';
   share.keep.clear();
@@ -336,7 +342,7 @@ function sharePanel(conv: Conversation): HTMLElement {
       else share.keep.add(f.key);
     });
     const times = f.count > 1 ? ` · ${t('appears {n} times', { n: fmt(f.count) })}` : '';
-    list.append(el('li', {}, el('label', { class: 'check', attrs: { for: id } }, box, el('span', {}, el('strong', { text: `${t('Hide')}: ${kindLabel(f.kind)}` }), ` ${f.value}${times}`)), el('p', { class: 'msg-note find-context', text: f.context })));
+    list.append(el('li', {}, el('label', { class: 'check', attrs: { for: id } }, box, el('span', {}, el('strong', { text: labelled(t('Hide'), kindLabel(f.kind)) }), ` ${f.value}${times}`)), el('p', { class: 'msg-note find-context', text: f.context })));
   });
   const found = finds.length
     ? el('div', {}, el('p', {}, el('strong', { text: finds.length === 1 ? t('This check found 1 personal detail.') : t('This check found {n} personal details.', { n: fmt(finds.length) }) }), ' ', t('Each ticked item will be replaced with a note such as [Phone number hidden].')), list)
@@ -392,6 +398,16 @@ export function renderChat(focus = false): void {
     chat.replaceChildren(el('p', { class: 'empty', text: t('Choose a conversation from the list to read it.') }));
     return;
   }
+  if (reportOpen) {
+    chat.replaceChildren(
+      reportScreen(real, () => {
+        reportOpen = false;
+        renderChat(true);
+      }),
+    );
+    if (focus) $('report-title')?.focus();
+    return;
+  }
   const conv = printCopy ?? real;
   const find = finder();
 
@@ -433,9 +449,22 @@ export function renderChat(focus = false): void {
     else hiddenByFilter++;
   }
 
+  const openReport = () => {
+    reportOpen = true;
+    renderChat(true);
+    window.scrollTo(0, 0);
+  };
   const expand = button(t('Open all hidden parts'), () => body.querySelectorAll('details').forEach((d) => (d.open = true)));
   const collapse = button(t('Close all hidden parts'), () => body.querySelectorAll('details').forEach((d) => (d.open = false)));
-  const actions = el('div', { class: 'btn-row chat-actions' }, back, saveMd, print, expand, collapse);
+  const actions = el('div', { class: 'btn-row chat-actions' }, back, saveMd, print, expand, collapse, button(t('Help me report this'), openReport));
+  // Read aloud says the messages that are on screen: who spoke, then what they wrote. Tools and thinking are left out.
+  const aloud = readAloudButton(() =>
+    visible.slice(0, messageLimit).flatMap(({ m, blocks }) => {
+      const said = blocks.filter((b) => b.kind === 'text').map((b) => b.text);
+      return said.length ? [`${messageHeading(m, blocks)}.`, ...said] : [];
+    }),
+  );
+  if (aloud) actions.append(aloud);
   if (prefs.advanced) {
     actions.append(
       button(t('Save as JSON'), async () => {
@@ -462,7 +491,21 @@ export function renderChat(focus = false): void {
         button(t('Go back to the full conversation'), () => restoreAfterPrint(), 'btn'),
       )
     : null;
-  const header = el('div', { class: 'chat-header' }, h2, meta, copyBanner, hiddenNote, summary, printCopy ? null : actions, share.open && !printCopy ? sharePanel(real) : null);
+  const ai = prefs.advanced && !printCopy ? aiButton(real, () => visible.flatMap(({ m, blocks }) => blocks.filter((b) => b.kind === 'text').map((b) => labelled(t(speaker(m)), b.text))).join('\n\n')) : null;
+  const header = el(
+    'div',
+    { class: 'chat-header' },
+    h2,
+    meta,
+    copyBanner,
+    hiddenNote,
+    printCopy ? null : signsPanel(real, openReport),
+    summary,
+    printCopy ? null : activityPanel(real, () => renderChat()),
+    printCopy ? null : actions,
+    ai,
+    share.open && !printCopy ? sharePanel(real) : null,
+  );
 
   if (earlier > 0) {
     const toggle = button(showEarlier ? t('Hide earlier versions') : t('Show earlier versions ({n})', { n: fmt(earlier) }), () => {
@@ -710,6 +753,7 @@ export function initConversations(): void {
 /** Called when files are opened or closed. */
 export function resetConversations(): void {
   listLimit = LIST_STEP;
+  stopReading();
   if (state.index.length === 0) {
     current = null;
     selectedId = null;

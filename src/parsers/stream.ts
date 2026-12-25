@@ -12,7 +12,9 @@
 import { Unzip, UnzipInflate, type UnzipFile } from 'fflate';
 import { MAX_ITEM_BYTES, MAX_JSON_DEPTH, MAX_UNZIPPED_BYTES, MAX_ZIP_FILES, MAX_ZIP_RATIO, ZIP_RATIO_MIN_BYTES, jsonTooDeep } from '../limits';
 import type { ParseOptions, ParseResult, PartKind } from '../types';
+import { t } from '../i18n';
 import { emptyRecords, mergeRecords } from '../records';
+import { ChatGptParser, isChatGptConversation } from './chatgpt';
 import { ClaudeAiParser, parseClaudeAiData } from './claudeAi';
 import { ClaudeCodeParser } from './claudeCode';
 import { isObject, sortConversations } from './content';
@@ -77,9 +79,9 @@ export function mergeResults(results: ParseResult[]): ParseResult {
   return out;
 }
 
-const tooLarge = (fileName: string) => `${fileName} is too large for this version to open on this device.`;
-const unusual = (fileName: string) => `${fileName}: part of this file is built in an unusual way and was skipped.`;
-const cutOff = (fileName: string) => `${fileName} could not be read to the end. It may be damaged or cut off. Try downloading your export again.`;
+const tooLarge = (name: string) => t('{name} is too large for this version to open on this device.', { name });
+const unusual = (name: string) => t('{name}: part of this file is built in an unusual way and was skipped.', { name });
+const cutOff = (name: string) => t('{name} could not be read to the end. It may be damaged or cut off. Try downloading your export again.', { name });
 
 /** Sends parsed JSON to the reader that recognises it. */
 function routeJson(data: unknown, fileName: string, insideZip: boolean, options: ParseOptions): ParseResult {
@@ -157,7 +159,7 @@ class ArraySink implements Sink {
   private accLen = 0;
   private decoder = new TextDecoder('utf-8');
   // What kind of list this is. Unknown until an item says so.
-  private ai?: ClaudeAiParser;
+  private ai?: ClaudeAiParser | ChatGptParser;
   private held: unknown[] = [];
   private pendingSkips = 0;
   private deep = 0;
@@ -262,9 +264,10 @@ class ArraySink implements Sink {
       return;
     }
     this.held.push(value);
-    if (isObject(value) && Array.isArray(value.chat_messages)) {
+    const isClaude = isObject(value) && Array.isArray(value.chat_messages);
+    if (isClaude || isChatGptConversation(value)) {
       // This is a list of conversations. From here on, each one is read and then let go.
-      this.ai = new ClaudeAiParser(this.fileName, this.options);
+      this.ai = isClaude ? new ClaudeAiParser(this.fileName, this.options) : new ChatGptParser(this.fileName, this.options);
       for (let i = 0; i < this.pendingSkips; i++) this.ai.skip();
       for (const h of this.held) this.ai.addItem(h);
       this.held = [];
@@ -283,7 +286,7 @@ class ArraySink implements Sink {
     }
     this.held = [];
     if (this.deep) result.warnings.push(unusual(this.fileName));
-    if (this.big) result.warnings.push(`${this.fileName}: ${this.big === 1 ? 'one item was' : `${this.big} items were`} too large and ${this.big === 1 ? 'was' : 'were'} skipped.`);
+    if (this.big) result.warnings.push(this.big === 1 ? t('{name}: one item was too large and was skipped.', { name: this.fileName }) : t('{name}: {n} items were too large and were skipped.', { name: this.fileName, n: this.big }));
     if (!this.rootClosed) {
       result.skipped++;
       result.total++;
@@ -373,7 +376,7 @@ class SniffSink implements Sink {
 
   finish(): ParseResult {
     if (this.inner) return this.inner.finish();
-    return this.insideZip ? emptyResult() : warningResult(this.fileName, `${this.fileName} is empty.`);
+    return this.insideZip ? emptyResult() : warningResult(this.fileName, t('{name} is empty.', { name: this.fileName }));
   }
 }
 
@@ -403,7 +406,7 @@ class ZipSink implements Sink {
   private onFile(f: UnzipFile): void {
     if (this.stop) return;
     if (++this.seen > MAX_ZIP_FILES) {
-      this.stop = `${this.fileName} holds too many files. It was not opened.`;
+      this.stop = t('{name} holds too many files. It was not opened.', { name: this.fileName });
       return;
     }
     const n = f.name.toLowerCase();
@@ -429,7 +432,7 @@ class ZipSink implements Sink {
       const fileRatio = f.size ? bytes / f.size : 0;
       const zipRatio = this.bytesOut / Math.max(this.bytesIn, 1);
       if (this.bytesOut > MAX_UNZIPPED_BYTES || (bytes > ZIP_RATIO_MIN_BYTES && Math.max(fileRatio, zipRatio) > MAX_ZIP_RATIO)) {
-        this.stop = `${this.fileName} unpacks to far more than its size on disk. It may be damaged or unsafe. It was not opened.`;
+        this.stop = t('{name} unpacks to far more than its size on disk. It may be damaged or unsafe. It was not opened.', { name: this.fileName });
         f.terminate();
         return;
       }
@@ -469,13 +472,13 @@ class ZipSink implements Sink {
       this.results.push(sink.finish());
     }
     this.open.clear();
-    const badZip = `${this.fileName} could not be opened. The ZIP file may be damaged. Try downloading it again.`;
+    const badZip = t('{name} could not be opened. The ZIP file may be damaged. Try downloading it again.', { name: this.fileName });
     if (this.seen === 0 || (this.damaged && this.results.length === 0)) return warningResult(this.fileName, badZip);
-    const nothing = `${this.fileName} does not contain any Claude conversations or export files.`;
+    const nothing = t('{name} does not contain any conversations or export files.', { name: this.fileName });
     if (this.wanted === 0) return warningResult(this.fileName, nothing);
     const merged = mergeResults(this.results);
     merged.files = [this.fileName];
-    if (this.damaged) merged.warnings.push(`${this.fileName} could not be read to the end. The ZIP file may be damaged. Try downloading it again.`);
+    if (this.damaged) merged.warnings.push(t('{name} could not be read to the end. The ZIP file may be damaged. Try downloading it again.', { name: this.fileName }));
     else if ((merged.parts ?? []).length === 0 && merged.warnings.length === 0) merged.warnings.push(nothing);
     return merged;
   }

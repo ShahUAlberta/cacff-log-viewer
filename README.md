@@ -1,6 +1,7 @@
 # CACFF Claude Log Viewer
 
 A free, private tool to read your Claude conversation logs.
+It is in English and French.
 It is made by [Canadians Against Cyber Fraud Foundation (CACFF)](#about-cacff).
 
 **Open the tool:** https://shahualberta.github.io/cacff-log-viewer/
@@ -18,6 +19,18 @@ It is made by [Canadians Against Cyber Fraud Foundation (CACFF)](#about-cacff).
 You do not have to trust us on this. The code is open. The build check in `scripts/check-build.mjs` fails if the page ever links to another website.
 
 ## What it does
+
+**New in version 1.0**
+
+- **English and French.** One button switches the whole tool, the Help page, saved files and the report notes. Text you type in French is checked for warning signs too.
+- **Things to look at.** The tool lists warning signs it finds in a conversation, such as a request for gift cards, cryptocurrency, secrecy or remote access. It shows the exact words, says why it matters and gives one next step. It never says that something is, or is not, a scam.
+- **What Claude did.** For sessions where Claude ran tools, a plain list of commands, files, web pages and connected apps. Actions that delete, install, use administrator rights, reach the internet or touch passwords are marked for a closer look.
+- **Help me report this.** Gathers dates, amounts, phone numbers and websites into notes for your bank, the police or the Canadian Anti-Fraud Centre. You print or save them. The tool never sends anything.
+- **Read aloud**, with voices that are already on your device. If the device has none that work offline, the button is turned off.
+- **ChatGPT exports** can be opened too (beta).
+- **Optional on-device AI summary**, under advanced tools. It only works if your browser already has its own built-in AI. This tool never downloads a model and never sends text anywhere.
+
+**Everything else**
 
 - Opens **Claude Code logs** (`.jsonl` files from `~/.claude/projects/`).
 - Opens a **Claude website export** (one or more `.zip` files, or the `conversations.json` inside).
@@ -56,7 +69,28 @@ This tool is for the general public. Many people who use it are seniors or are h
 - Plain English labels and no jargon.
 - Screen reader support, including a table version of the chart.
 
-We aim to meet WCAG 2.2 level AA. A full review and testing with users are planned before version 1.0.
+We aim to meet WCAG 2.2 level AA.
+
+What has been checked (December 2026):
+
+- An automated scan (axe-core) of every screen, in English with light colours and in French with dark colours. It finds no problems. It runs on every change.
+- No sideways scrolling on a screen 320 pixels wide, which is the same as 400% zoom.
+- Every button and link is at least 24 by 24 pixels. Main buttons are at least 44 pixels tall.
+
+What has not been checked yet:
+
+- Use with real screen readers (NVDA, JAWS, VoiceOver, TalkBack). An automated scan finds only some problems.
+- Use by seniors and by people who use assistive technology. This is the most important test, and it has not been done.
+
+If something is hard to use, please open an issue. That is a bug to us, not a nice-to-have.
+
+## Languages
+
+The tool is in English and Canadian French.
+
+The French text was drafted with AI help. It has not yet been reviewed by a second French speaker. `GOVERNANCE.md` says every translation needs a writer and a reviewer who both speak the language. If you can review it, please open an issue.
+
+To add a language, copy `src/locales/fr.ts`, translate each line, and add the Help text in `index.html`. Run `npm run i18n` to list every piece of wording. A test fails if any piece has no translation.
 
 ## Use it offline
 
@@ -106,6 +140,8 @@ npm run dev     # run a local copy with live reload
 npm test        # run the tests (fake data only)
 npm run test:memory   # read a 250 MB fake export and check memory stays within budget
 npm run build   # build dist/index.html and add the security policy
+npm run test:repro    # build twice and check both builds are identical
+npm run test:browser  # open every screen in a real browser (see checks/browser/README.md)
 ```
 
 Notes:
@@ -143,8 +179,17 @@ src/filters.ts Search and filter logic
 src/stats.ts   Summary numbers
 src/markdown.ts Markdown export
 src/main.ts    Starts the page and switches screens
-src/ui/        One file per screen: open, conversations, your export, summary
+src/ui/        One file per screen: open, conversations, your export, summary, safety
+src/signs.ts   Warning-sign rules, in English and French. They point things out. They never give a verdict.
+src/activity.ts  The plain list of what Claude did, with marks for a closer look
+src/report.ts  Notes to take to a bank, the police or the Canadian Anti-Fraud Centre
+src/redact.ts  "Check before you share"
+src/hiddenChars.ts  Finds hidden characters
 src/i18n.ts    Wording, plurals, dates and languages
+src/locales/   Translations (French)
+src/ui/translate.ts  Translates the wording written in index.html
+checks/browser/  Checks in a real browser, including French and accessibility
+verify/        The "Is this the real file?" checker
 src/records.ts The other parts of an export (projects, memory, sign-ins)
 tests/         Unit tests (fake data only)
 samples/       Fake sample logs
@@ -152,7 +197,7 @@ samples/       Fake sample logs
 
 ### Deploying
 
-The GitHub Actions workflow runs the tests and the build on every push and pull request.
+The GitHub Actions workflow runs the tests on every push and pull request. It builds the file twice and checks that both builds are identical. It then opens every screen in Chrome, in English and French, and runs an accessibility scan.
 On the `main` branch it also deploys the site to GitHub Pages.
 
 To publish a release, update the version in `package.json` and `CHANGELOG.md`. Then open the **Actions** tab, choose **Release** and click **Run workflow**. Pushing a tag such as `v0.2.0` does the same thing. The release workflow builds the file, records its SHA-256 hash, signs a build attestation and creates the GitHub Release.

@@ -1,3 +1,4 @@
+import { labelled, t } from '../i18n';
 import type { Block, Conversation, Message, ParseOptions, ParseResult } from '../types';
 import { MAX_BLOCK_CHARS, clipText, firstSentence, firstUserText, isObject, linkToolResults, makeTitle, normalizeContent, str } from './content';
 
@@ -55,8 +56,8 @@ export class ClaudeAiParser {
         if (!Array.isArray(files)) continue;
         for (const f of files) {
           if (!isObject(f)) continue;
-          const name = str(f.file_name) ?? str(f.name) ?? 'file';
-          const block: Block = { kind: 'attachment', text: `[Attached file: ${name}]` };
+          const name = str(f.file_name) ?? str(f.name) ?? t('file');
+          const block: Block = { kind: 'attachment', text: `[${labelled(t('Attached file'), name)}]` };
           const inside = str(f.extracted_content);
           if (inside && inside.trim()) block.detail = clipText(inside);
           blocks.push(block);
@@ -145,7 +146,7 @@ export function parseClaudeAiData(data: unknown, fileName = 'conversations.json'
       skipped: 0,
       total: 0,
       files: [fileName],
-      warnings: [`${fileName} does not look like a Claude website export. No conversations were found in it.`],
+      warnings: [t('{name} does not look like a Claude website export. No conversations were found in it.', { name: fileName })],
       parts: [],
     };
   }

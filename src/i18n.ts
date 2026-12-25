@@ -29,8 +29,13 @@ export function locale(): string {
 
 export function t(text: string, params?: Record<string, string | number>): string {
   let out = catalogues[lang]?.[text] ?? text;
-  if (params) for (const [k, v] of Object.entries(params)) out = out.split(`{${k}}`).join(String(v));
+  if (params) for (const [name, value] of Object.entries(params)) out = out.split(`{${name}}`).join(String(value));
   return out;
+}
+
+/** Marks an English text that is translated later with t(). It returns the text unchanged. */
+export function k(text: string): string {
+  return text;
 }
 
 export function fmt(n: number): string {
@@ -41,6 +46,12 @@ export function fmt(n: number): string {
 export function plural(n: number, one: string, many: string): string {
   const isOne = lang === 'fr' ? n < 2 : n === 1;
   return `${fmt(n)} ${t(isOne ? one : many)}`;
+}
+
+/** A label followed by its value: "Source: Claude website". French puts a space before the colon. */
+export function labelled(label: string, value: string | number = ''): string {
+  const colon = lang === 'fr' ? ' :' : ':';
+  return value === '' ? `${label}${colon}` : `${label}${colon} ${value}`;
 }
 
 /** "a, b and c" in the current language. */

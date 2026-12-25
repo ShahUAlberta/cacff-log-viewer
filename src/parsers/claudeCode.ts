@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Conversation, Message, ParseOptions, ParseResult, Role, Usage } from '../types';
 import { jsonTooDeep } from '../limits';
 import { MAX_BLOCK_CHARS, firstUserText, isObject, linkToolResults, makeTitle, normalizeContent, num, str } from './content';
@@ -158,7 +159,7 @@ export class ClaudeCodeParser {
       skipped: this.skipped,
       total: this.total,
       files: [this.fileName],
-      warnings: this.tooDeep ? [`${this.fileName}: part of this file is built in an unusual way and was skipped.`] : [],
+      warnings: this.tooDeep ? [t('{name}: part of this file is built in an unusual way and was skipped.', { name: this.fileName })] : [],
       parts: conversations.length ? [{ kind: 'claude-code', count: conversations.length }] : [],
     };
   }

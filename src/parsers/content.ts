@@ -1,3 +1,4 @@
+import { fmt, k, t } from '../i18n';
 import type { Block, Conversation, Message, WebSource } from '../types';
 import { toolTarget } from './target';
 
@@ -32,7 +33,7 @@ function freshStart(text: string, chars: number): string {
 
 function clip(text: string): string {
   if (text.length <= MAX_BLOCK_CHARS) return text;
-  return freshStart(text, MAX_BLOCK_CHARS) + `\n\n[This part was very long. The last ${(text.length - MAX_BLOCK_CHARS).toLocaleString('en-CA')} characters are not shown.]`;
+  return freshStart(text, MAX_BLOCK_CHARS) + `\n\n${t('[This part was very long. The last {n} characters are not shown.]', { n: fmt(text.length - MAX_BLOCK_CHARS) })}`;
 }
 
 /** Shortens a tool result to the given length and records how much was left out. */
@@ -64,7 +65,7 @@ export function contentToText(content: unknown): string {
         if (typeof part === 'string') return part;
         if (isObject(part)) {
           if (typeof part.text === 'string') return part.text;
-          if (part.type === 'image') return '[Picture]';
+          if (part.type === 'image') return t('[Picture]');
           if (typeof part.title === 'string' && typeof part.url === 'string') return `${part.title}\n${part.url}`;
           return safeJson(part);
         }
@@ -113,7 +114,7 @@ export function normalizeContent(content: unknown, toolCap = TOOL_RESULT_CHARS):
         break;
       }
       case 'redacted_thinking':
-        blocks.push({ kind: 'thinking', text: '(This thinking was hidden for safety reasons.)' });
+        blocks.push({ kind: 'thinking', text: t('(This thinking was hidden for safety reasons.)') });
         break;
       case 'tool_use':
       case 'server_tool_use':
@@ -142,10 +143,10 @@ export function normalizeContent(content: unknown, toolCap = TOOL_RESULT_CHARS):
         );
         break;
       case 'image':
-        blocks.push({ kind: 'image', text: '[Picture]' });
+        blocks.push({ kind: 'image', text: t('[Picture]') });
         break;
       case 'document':
-        blocks.push({ kind: 'attachment', text: '[Document]' });
+        blocks.push({ kind: 'attachment', text: t('[Document]') });
         break;
       case 'injected_prompt_block': {
         const t = str(part.prompt) ?? str(part.text) ?? '';
@@ -158,16 +159,16 @@ export function normalizeContent(content: unknown, toolCap = TOOL_RESULT_CHARS):
       default:
         if (typeof part.text === 'string' && part.text.trim()) {
           blocks.push({ kind: 'text', text: clip(part.text) });
-        } else if (type && !blocks.some((b) => b.kind === 'other' && b.text === UNKNOWN_PART_NOTE)) {
+        } else if (type && !blocks.some((b) => b.kind === 'other' && b.text === t(UNKNOWN_PART_NOTE))) {
           // One friendly note per message, not the raw type name.
-          blocks.push({ kind: 'other', text: UNKNOWN_PART_NOTE });
+          blocks.push({ kind: 'other', text: t(UNKNOWN_PART_NOTE) });
         }
     }
   }
   return blocks;
 }
 
-export const UNKNOWN_PART_NOTE = '[Part of this message is a kind this viewer cannot show yet.]';
+export const UNKNOWN_PART_NOTE = k('[Part of this message is a kind this viewer cannot show yet.]');
 
 function thinkingSummary(summaries: unknown): string {
   if (!Array.isArray(summaries)) return '';
@@ -261,9 +262,9 @@ export function firstUserText(messages: Message[]): string | undefined {
 }
 
 export function makeTitle(text: string | undefined): string {
-  if (!text) return 'Untitled conversation';
+  if (!text) return t('Untitled conversation');
   const oneLine = text.replace(/<[^>]{1,40}>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!oneLine) return 'Untitled conversation';
+  if (!oneLine) return t('Untitled conversation');
   return oneLine.length > 80 ? oneLine.slice(0, 77).trimEnd() + '...' : oneLine;
 }
 

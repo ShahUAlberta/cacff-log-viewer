@@ -1,5 +1,43 @@
 # Changelog
 
+## v1.0.0: Bilingual, with fraud help
+
+**New**
+
+- **English and French.** A language button switches every screen, the Help page, saved files and the report notes. Dates, numbers and plurals follow the language. Your choice is remembered. The French text was drafted with AI help and still needs review by a second French speaker.
+- **Things to look at.** The tool lists warning signs found in a conversation: pressure to act fast, a request for secrecy, payment by gift card, cryptocurrency or wire transfer, remote access to a device, guaranteed profit, a fee to recover lost money, coached answers for the bank, someone claiming to be an official or a relative, a shared personal number, and a link to open. Each sign shows the exact words, why it matters and one next step. The rules work in English and French. The tool never says that something is, or is not, a scam.
+- "Your export" now starts with a **Things to look at** card when any conversation has warning signs. Conversations with several different signs come first.
+- **What Claude did.** A plain list of the commands, files, web pages, helper agents and connected apps in a session. Actions that delete, install, use administrator rights, reach the internet, run something from the internet or touch passwords are marked. You can show only the marked ones.
+- **Help me report this.** Gathers the dates, amounts, phone numbers, email addresses, websites and warning signs from one conversation into notes for a bank, the police or the Canadian Anti-Fraud Centre (1-888-495-8501). You can print or save the notes. The tool never sends them.
+- **Read aloud.** Uses only voices that are already on the device. If there is none that works without the internet, the button is turned off and says why.
+- **ChatGPT exports** can be opened (beta). Edited branches show the final version.
+- **Optional on-device AI summary**, under advanced tools. It uses the browser's own built-in AI if the browser already has it. The tool never starts a model download and never sends text anywhere. The summary is marked as possibly wrong and never replaces the list of things to look at.
+- The report notes include the name, size and SHA-256 fingerprint of the original file, so the notes can be matched to that file later.
+
+**Fixed**
+
+- Closing all files now clears every screen at once. Before, a screen opened in the same instant could briefly show a leftover count. The browser check in CI found this.
+
+**Accessibility**
+
+- An automated scan (axe-core) now runs on every screen in both languages and both colour themes. It finds no problems.
+- No sideways scrolling at 320 pixels wide (400% zoom). The filters, tables and chart were fixed for this.
+- The privacy bar is now a labelled region, so screen reader users can jump to it.
+- The page language is set to `en-CA` or `fr-CA`, so screen readers use the right voice.
+
+**Checked on every change**
+
+- The build runs twice and both builds must be identical, byte for byte. This is what makes the published fingerprint meaningful.
+- Every screen is opened in Chrome, in English and French. The checks fail if the page makes any network request or logs any error.
+- A test fails if any piece of wording has no French translation.
+
+**Not done yet, and said plainly**
+
+- No testing with seniors, with screen reader users, or on Firefox, Safari, a tablet or a laptop with 4 GB of memory.
+- Read aloud and on-device AI were checked with stand-ins, not with real sound or a real model.
+- The warning-sign rules are word patterns. They miss things, and they also light up when you simply ask Claude about a scam. The tool says so on screen.
+- Not built: a step-by-step guided mode, saving your place between visits, installing as an app, and reading logs from other AI tools besides ChatGPT.
+
 ## v0.5.0: Privacy checks
 
 **New**

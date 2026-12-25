@@ -2,7 +2,7 @@
  * Readers for the parts of a Claude export that are not ordinary website chats:
  * cloud Claude Code, Claude Design chats, projects, memory, shared items and sign-in history.
  */
-import { t } from '../i18n';
+import { labelled, t } from '../i18n';
 import type { Block, Conversation, MemoryFile, Message, ParseResult, PartKind, Project, Records, Routine, RoutineRun, SharedItem, SignIn } from '../types';
 import { clipText, contentToText, isObject, linkToolResults, makeTitle, num, str } from './content';
 import { toolTarget } from './target';
@@ -128,7 +128,7 @@ function channelPosts(records: Obj[], fileName: string): Conversation[] {
       const body = str(post.text) ?? '';
       if (body.trim()) blocks.push({ kind: 'text', text: clipText(body) });
     }
-    for (const a of listOf(post.attachments)) blocks.push({ kind: 'attachment', text: `[${t('Attached file')}: ${str(a.name) ?? str(a.filename) ?? t('file')}]` });
+    for (const a of listOf(post.attachments)) blocks.push({ kind: 'attachment', text: `[${labelled(t('Attached file'), str(a.name) ?? str(a.filename) ?? t('file'))}]` });
     if (blocks.length === 0) continue;
     const fromAgent = !!str(post.author_agent_id);
     const message: Message = { id: str(post.message_id)!, role: fromAgent ? 'assistant' : 'user', timestamp: str(post.created_at), blocks };
@@ -182,7 +182,7 @@ export function parseCloud(v: unknown, fileName: string): ParseResult {
   }
   if (str(first.path) && 'content' in first && ('channel' in first || 'memory' in first)) {
     // Memory files kept by a shared space. They are as private as any other memory.
-    const files: MemoryFile[] = records.filter((r) => str(r.path)).map((r) => ({ path: `${t('Shared space')}: ${str(r.path)}`, content: text(r.content) ?? '', updatedAt: str(r.updated_at) ?? str(r.saved_at) }));
+    const files: MemoryFile[] = records.filter((r) => str(r.path)).map((r) => ({ path: labelled(t('Shared space'), str(r.path)!), content: text(r.content) ?? '', updatedAt: str(r.updated_at) ?? str(r.saved_at) }));
     return result(fileName, 'cloud-sessions', 0, { memories: { files, projects: [] } });
   }
   // Agents, file lists, space settings and memberships: recognised, nothing kept.
@@ -217,14 +217,14 @@ export function parseDesignChat(v: unknown, fileName: string): ParseResult {
         const output = pretty(call.output);
         if (output.trim()) blocks.push({ kind: 'tool_result', toolName: name, text: clipText(output), toolUseId: id });
       } else if (type === 'error') {
-        blocks.push({ kind: 'other', text: `[${t('An error happened here')}${str(b.text) ? `: ${str(b.text)}` : ''}]` });
+        blocks.push({ kind: 'other', text: `[${str(b.text) ? labelled(t('An error happened here'), str(b.text)!) : t('An error happened here')}]` });
       }
     }
     if (blocks.length === 0) {
       const body = str(c.content) ?? '';
       if (body.trim()) blocks.push({ kind: 'text', text: clipText(body) });
     }
-    for (const a of listOf(c.attachments)) blocks.push({ kind: 'attachment', text: `[${t('Attached file')}: ${str(a.name) ?? str(a.path) ?? t('file')}]` });
+    for (const a of listOf(c.attachments)) blocks.push({ kind: 'attachment', text: `[${labelled(t('Attached file'), str(a.name) ?? str(a.path) ?? t('file'))}]` });
     if (blocks.length === 0) return;
     const role = str(raw.role) === 'user' ? 'user' : str(raw.role) === 'assistant' ? 'assistant' : 'system';
     const message: Message = { id: str(raw.uuid) ?? `design-${i}`, role, timestamp: str(raw.created_at) ?? str(c.timestamp), blocks };

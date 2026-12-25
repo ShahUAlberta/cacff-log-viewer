@@ -246,6 +246,7 @@ export interface FileLike {
 export type PartKind =
   | 'conversations'
   | 'claude-code'
+  | 'chatgpt'
   | 'manifest'
   | 'cloud-sessions'
   | 'design-chats'

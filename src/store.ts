@@ -2,7 +2,10 @@ import { conversationInRange, conversationMatchCount, finalMessages, makeMatcher
 import { formatDate, setLang, t, type Lang } from './i18n';
 import { mergeResults, parseFile } from './parsers';
 import { sortConversations } from './parsers/content';
+import './locales/fr';
 import { emptyRecords, mergeRecords } from './records';
+import { createSha256 } from './sha256.js';
+import { findSigns, pressureSigns, type SignId } from './signs';
 import { computeStats, type Stats } from './stats';
 import type { Conversation, ConversationInfo, FileLike, Hit, LoadSummary, Memories, Overview, ParseResult, ProgressFn, ProjectDoc, Records, Routine, SharedItem, SignIn, Source } from './types';
 
@@ -41,6 +44,22 @@ export interface SignInInfo extends SignIn {
   seenOnce: boolean;
 }
 
+/** A conversation that has warning signs, for the "Things to look at" list. */
+export interface SignsInfo {
+  id: string;
+  title: string;
+  updatedAt?: string;
+  signs: SignId[];
+  /** How many different kinds of pressure sign it has. More kinds together matter more than one. */
+  pressure: number;
+}
+
+export interface Fingerprint {
+  fileName: string;
+  bytes: number;
+  sha256: string;
+}
+
 export interface Facets {
   sources: { name: Source; count: number }[];
   apps: { name: string; count: number }[];
@@ -65,6 +84,8 @@ export class Store {
   private sources = new Map<string, FileLike>();
   private records: Records = emptyRecords();
   private feedback = 0;
+  /** Worked out once, then kept until files are opened or closed. */
+  private signsCache: SignsInfo[] | null = null;
 
   setLanguage(lang: Lang): void {
     setLang(lang);
@@ -86,6 +107,7 @@ export class Store {
       this.byId.set(c.id, c);
       this.order.push(c);
     }
+    this.signsCache = null;
     this.records = mergeRecords(this.records, merged.records);
     this.feedback += merged.parts?.find((p) => p.kind === 'feedback')?.count ?? 0;
     this.nameCloudSessions();
@@ -197,6 +219,39 @@ export class Store {
     return computeStats(this.order, from, to);
   }
 
+  /** Conversations with warning signs. The ones with several different signs come first. */
+  signsOverview(): SignsInfo[] {
+    if (!this.signsCache) {
+      const out: SignsInfo[] = [];
+      for (const c of this.order) {
+        const signs = findSigns(c);
+        if (signs.length === 0) continue;
+        out.push({ id: c.id, title: c.title, updatedAt: c.updatedAt ?? c.startedAt, signs: signs.map((s) => s.id), pressure: pressureSigns(signs).length });
+      }
+      this.signsCache = out.sort((a, b) => b.pressure - a.pressure || b.signs.length - a.signs.length || (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+    }
+    return this.signsCache;
+  }
+
+  /**
+   * The SHA-256 fingerprint of the file a conversation came from.
+   * A report can carry it, so an investigator can check later that the file was not changed.
+   */
+  async fingerprint(id: string): Promise<Fingerprint | undefined> {
+    const file = this.sources.get(id);
+    if (!file) return undefined;
+    const hash = createSha256();
+    const reader = file.stream().getReader();
+    let bytes = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.length;
+      hash.update(value);
+    }
+    return { fileName: file.name, bytes, sha256: hash.digest() };
+  }
+
   /* ---------- Other parts of the export. Each has its own method and its own screen. ---------- */
 
   overview(): Overview {
@@ -272,6 +327,7 @@ export class Store {
     this.sources.clear();
     this.records = emptyRecords();
     this.feedback = 0;
+    this.signsCache = null;
   }
 }
 
@@ -281,5 +337,5 @@ export function isPublic(item: SharedItem): boolean {
 }
 
 /** The store methods the page may call. Anything else is refused by the worker. */
-export const STORE_METHODS = ['setLanguage', 'query', 'facets', 'get', 'getFull', 'stats', 'overview', 'projects', 'projectDoc', 'routines', 'memories', 'sharedItems', 'signIns', 'clear'] as const;
+export const STORE_METHODS = ['setLanguage', 'query', 'facets', 'get', 'getFull', 'stats', 'signsOverview', 'fingerprint', 'overview', 'projects', 'projectDoc', 'routines', 'memories', 'sharedItems', 'signIns', 'clear'] as const;
 export type StoreMethod = (typeof STORE_METHODS)[number];
