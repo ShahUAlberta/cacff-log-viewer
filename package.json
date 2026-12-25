@@ -17,7 +17,7 @@
     "samples": "node scripts/make-sample-zip.mjs"
   },
   "dependencies": {
-    "fflate": "0.8.3"
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
