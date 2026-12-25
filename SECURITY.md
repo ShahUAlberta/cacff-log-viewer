@@ -9,6 +9,10 @@ The CACFF Claude Log Viewer handles private conversations. So it is built to kee
 - Only the exact inline script and style in the page are allowed, by SHA-256 hash.
 - File contents are never stored. Only display preferences are kept in `localStorage`.
 - Log text is shown with `textContent`, never as HTML, so a log cannot run code in the page.
+- Trusted Types are enforced. The browser itself refuses raw HTML and any script address except the page's own background worker.
+- Hidden characters (direction controls, zero-width characters, terminal codes) are shown as marked boxes, so text cannot read differently from what is stored.
+- Saved Markdown files write anything that looks like an HTML tag as text.
+- Zip files are checked for size, growth ratio and number of files as they are unpacked. Deeply nested data is skipped.
 - There are no analytics, trackers or outside CDNs.
 
 ## Supported versions
@@ -36,3 +40,5 @@ We will reply within 7 days. We will tell you when the problem is fixed, and we 
 - Any way for content in a log file to run script in the page.
 - Any way for file contents to be saved in the browser.
 - A build that loads code or styles from another website.
+- Any way for memory notes, sign-in history or shared-item details to appear in search results, the Summary, a saved file or a printout.
+- Any way for a detail the person chose to hide to appear in a saved or printed copy.

@@ -44,18 +44,20 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Write the SHA-256 hash
         working-directory: dist
-        run: sha256sum cacff-log-viewer.html | tee SHA256SUMS.txt
+        run: sha256sum cacff-log-viewer.html verify.html | tee SHA256SUMS.txt
       - name: Attest where the file was built
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: dist/cacff-log-viewer.html
+          subject-path: |
+            dist/cacff-log-viewer.html
+            dist/verify.html
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           # If the tag does not exist yet, it is created at the commit that was built.
-          gh release create "$TAG" dist/cacff-log-viewer.html dist/SHA256SUMS.txt \
+          gh release create "$TAG" dist/cacff-log-viewer.html dist/verify.html dist/SHA256SUMS.txt \
             --title "CACFF Claude Log Viewer $TAG" \
             --notes-file CHANGELOG.md \
             --target "$GITHUB_SHA"

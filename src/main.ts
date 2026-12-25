@@ -1,3 +1,4 @@
+import './trusted';
 import './styles.css';
 import { setLang, t } from './i18n';
 import { backend, filters, nav, prefs, savePrefs, state, type Size, type Theme, type View } from './ui/app';

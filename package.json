@@ -1,6 +1,6 @@
 {
   "name": "cacff-log-viewer",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "CACFF Claude Log Viewer: read your Claude conversation logs privately, in your own browser.",
   "private": true,
   "type": "module",
